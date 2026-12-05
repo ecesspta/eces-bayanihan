@@ -3,6 +3,7 @@
 (function (root) {
   root.ECESFil = {
     exact: {
+ "New to ECES Bayanihan?": "Bago ka ba sa ECES Bayanihan?",
  "The resolution is printed in Filipino, so write the details and what the money is for in Filipino.": "Naka-Filipino ang resolution kapag na-print, kaya isulat sa Filipino ang detalye at kung saan gagamitin ang pera.",
  "Start a fundraising resolution": "Magsimula ng resolution para sa fundraising",
  "Start a Fundraising Resolution": "Magsimula ng Resolution para sa Fundraising",
@@ -24,14 +25,16 @@
  "The Chairperson or the Secretary starts a fundraising resolution.": "Ang Chairperson o ang Secretary ang nagsisimula ng resolution para sa fundraising.",
  "Choose an approved or ongoing project.": "Pumili ng aprubado o kasalukuyang proyekto.",
   // Entries typed in the live app, translated by hand (Nov 23, 2026).
+ "Sign in to support this proposal.": "Mag-sign in para suportahan ang proposal na ito.",
+ "Sign in to request a records inspection.": "Mag-sign in para humiling na masuri ang mga rekord.",
  "Welcome to ECES Bayanihan": "Maligayang pagdating sa ECES Bayanihan",
- "District Search for Best School Reading Park": "District Search para sa Pinakamahusay na School Reading Park",
- "The District Search for Best School Reading Park is a district-level competition aimed at promoting literacy, encouraging reading habits, and creating an engaging learning environment for students.": "Ang District Search para sa Pinakamahusay na School Reading Park ay isang patimpalak sa buong distrito na layong isulong ang literacy, hikayatin ang hilig sa pagbabasa, at bumuo ng masaya at nakakaengganyong learning environment para sa mga mag-aaral.",
- "District Initiative Reading Park": "District Initiative Reading Park",
+ "District Search for Best School Reading Park": "District Search for Best School Reading Park",
+ "The District Search for Best School Reading Park is a district-level competition aimed at promoting literacy, encouraging reading habits, and creating an engaging learning environment for students.": "Ang District Search for Best School Reading Park ay isang patimpalak sa buong distrito na layong isulong ang literacy, hikayatin ang hilig sa pagbabasa, at bumuo ng masaya at nakakaengganyong learning environment para sa mga mag-aaral.",
+ "District Initiative Reading Park": "District Search for Best School Reading Park",
  "Initial site preparations are currently underway.": "Kasalukuyang isinasagawa ang paunang paghahanda ng lugar.",
  "Initial site preparations led by the teachers": "Paunang paghahanda ng lugar na pinangunahan ng mga guro",
- "District Search for Best School Reading Park expenses": "Mga gastos sa District Search para sa Pinakamahusay na School Reading Park",
- "District Initiative Reading Park expenses": "Mga gastos sa District Initiative Reading Park",
+ "District Search for Best School Reading Park expenses": "Mga gastos sa District Search for Best School Reading Park",
+ "District Initiative Reading Park expenses": "Mga gastos sa District Search for Best School Reading Park",
  "Reflective Insulation Ceiling Classroom Project - 1-Llanita": "Proyektong Reflective Insulation sa Kisame ng Silid-aralan - 1-Llanita",
  "The project aimed to improve the learning environment of Grade 1–Llanita by installing reflective insulation beneath the classroom's metal roofing to reduce excessive heat, minimize noise, and improve classroom comfort.": "Layunin ng proyekto na mapabuti ang learning environment ng Grade 1–Llanita sa paglalagay ng reflective insulation sa ilalim ng yerong bubong ng silid-aralan, para mabawasan ang sobrang init at ingay at maging mas komportable ang klase.",
  "The project was cancelled because the classroom was scheduled for demolition, and the school year was already halfway through. The School Head also installed exhaust fans and adjusted class schedules to help students avoid extreme heat.": "Kinansela ang proyekto dahil nakatakdang gibain ang silid-aralan at kalahati na ng school year ang lumipas. Naglagay din ang School Head ng mga exhaust fan at inayos ang iskedyul ng klase para maiwasan ng mga mag-aaral ang matinding init.",
@@ -1287,7 +1290,7 @@
  "Chairperson added a proposal for School-Head approval": "Nagdagdag ang Chairperson ng proposal para sa approval ng School Head",
  "Minutes of the SPTA Meeting": "Minutes ng SPTA Meeting",
  "The SPTA meeting on November 17, 2026, covered raffle ticket sales and fund allocations, outstanding collections, PTA annual fees, proposed funding for Gate 1 replacement and the Reading Park, a school-based fundraising raffle for solar panel installation, the officers’ year-end party, and the pre-launch demonstration of the SPTA Community App.": "Tinalakay sa SPTA meeting noong Nobyembre 17, 2026 ang bentahan ng raffle ticket at paglalaan ng pondo, ang mga hindi pa nakokolektang bayarin, ang taunang bayad sa PTA, ang iminumungkahing pondo para sa pagpapalit ng Gate 1 at para sa Reading Park, ang fundraising raffle ng paaralan para sa pagkakabit ng solar panel, ang year-end party ng mga officer, at ang pre-launch na demonstrasyon ng SPTA Community App.",
- "The District Initiative Reading Park is a district-level competition aimed at promoting literacy, encouraging reading habits, and creating an engaging learning environment for students.": "Ang District Initiative Reading Park ay isang patimpalak sa buong distrito na layong isulong ang literacy, hikayatin ang hilig sa pagbabasa, at bumuo ng masaya at nakakaengganyong learning environment para sa mga mag-aaral.",
+ "The District Initiative Reading Park is a district-level competition aimed at promoting literacy, encouraging reading habits, and creating an engaging learning environment for students.": "Ang District Search for Best School Reading Park ay isang patimpalak sa buong distrito na layong isulong ang literacy, hikayatin ang hilig sa pagbabasa, at bumuo ng masaya at nakakaengganyong learning environment para sa mga mag-aaral.",
  "The project will be a collaborative effort between the ECES School Administration and the SPTA Organization, working together to develop a functional, accessible, and student-friendly reading space.": "Pagtutulungan ito ng ECES School Administration at ng SPTA Organization para makabuo ng reading space na magagamit nang maayos, madaling puntahan, at angkop para sa mga mag-aaral.",
  "SPTA General Assembly": "Pangkalahatang Meeting ng SPTA",
  "School grounds": "Bakuran ng paaralan",

@@ -215,7 +215,15 @@
     const who = item.kind && E.onDesk(item) ? 'SPTA' : item.replyBy ? E.recipients[item.replyBy] || E.roles[item.replyBy] : 'reviewer';
     return '<ol class="tracker" aria-label="Status: ' + esc(stop || steps[at]) + '">' + list + '</ol><div class="auto-reply"><small>Automated response</small>' + para(E.autoReply(item)) + '</div>' + (item.reply ? '<div class="portal-note personal"><b>Personal Reply from the ' + esc(titleCase(who)) + '</b>' + para(item.reply) + (item.replyAt ? '<small>' + esc(date(item.replyAt)) + '</small>' : '') + '</div>' : '');
   }
-  const signInPrompt = text => '<div class="sign-prompt">' + para(text) + '<div class="entry-actions">' + btn('Sign in', 'dlg:login', '', 'primary') + btn('Create account', 'dlg:register') + (S.shared ? btn('I am an officer with an invite code', 'dlg:join', '', 'text') : '') + '</div></div>';
+  function signInPrompt(text = '') {
+    const known = (S.known().length ? '<div class="known-accounts"><small>Accounts on this phone</small>' + S.known().map(x => '<button type="button" class="known-account" data-do="switchTo" data-id="' + esc(x.login) + '"><b>' + esc(x.name) + '</b><span>' + esc(mask(x.login)) + '</span></button>').join('') + '</div>' : '');
+    const fields = input('login', 'Mobile number', ui.prefill || '', 'tel', 'required autocomplete="username" placeholder="09171234567"')
+      + input('password', 'Password', '', 'password', 'required autocomplete="current-password"');
+    return '<div class="sign-prompt">' + para(text) + known + form('login', fields, 'Sign in')
+      + btn('Forgot password?', 'dlg:forgot', '', 'text')
+      + para('New to ECES Bayanihan?') + btn('Create account', 'dlg:register')
+      + (S.shared ? btn('I am an officer with an invite code', 'dlg:join', '', 'text') : '') + '</div>';
+  }
   const fromLine = x => x.endorsed?.to === S.me && !lead() ? (x.sender?.homeroom ? '<div class="entry-meta">From a parent in ' + esc(x.sender.homeroom) + '</div>' : '') : x.sender?.name ? '<div class="entry-meta">From ' + esc(x.sender.name) + (x.sender.homeroom ? ' · ' + esc(x.sender.homeroom) : '') + '</div>' : '';
   function ownCases() {
     return db().cases.filter(c => E.canSeeCase(me(), c) || standIn() && c.assigned === standIn());
@@ -441,7 +449,7 @@
     const cancel = cancelled ? '<div class="cancel-note"><b>Why It Was Cancelled</b>' + upara(p.reason) + '<b>Unused Funds</b>' + upara(p.remainder) + '</div>' : '';
     const flag = f?.short > 0 ? fundCheck(f.need, f.short) : '';
     const details = '<details class="proj-details"><summary>Details</summary>' + cancel + upara(p.text) + row('Project lead', roleOf(p.owner)) + (p.approval ? row('Approved by the School Head', date(p.approval.headAt.slice(0, 10))) + (p.approval.recordedBy ? row('Approval recorded by', 'The Chairperson') : '') : '') + (p.past ? (p.sponsor ? row('Paid for by', p.sponsor) : '') + row('Completed on', date(p.changed)) + row('SPTA funds used', cash(0)) : row('SPTA allocation', cash(p.budget)) + row(cancelled ? 'Spent by cancellation' : 'Spent so far', cash(cancelled ? p.spentAtCancellation ?? spent : spent)) + (cancelled ? '' : (spent > p.budget ? row('Over budget by', cash(spent - p.budget)) : row(p.status === 'completed' ? 'Saved' : 'Not yet spent', cash(p.budget - spent))))) + (f && !f.short ? row('Funding', 'Covered by SPTA funds') : '') + projectReceipts(p) + changeLog(p) + (E.amendOpen(db(), p.id) ? '<div class="entry-meta">' + icon('info', 'sm') + 'A change to this project is waiting for a new officer vote or the School Head’s decision. The allocation stays ' + esc(cash(p.budget)) + ' until then.</div>' : '') + row('Reference', p.id + ' · updated ' + date(p.changed)) + (buttons ? '<div class="entry-actions">' + buttons + '</div>' : '') + '</details>';
-    return '<article class="proj is-' + esc(p.status) + '">' + top + progress + photoStrip(p) + flag + details + '</article>';
+    return '<article id="project-' + esc(p.id) + '" class="proj is-' + esc(p.status) + '">' + top + progress + photoStrip(p) + flag + details + '</article>';
   }
   function projects() {
     const all = db().projects,
@@ -452,7 +460,11 @@
     const summary = '<div class="proj-summary"><div><b>' + groups[0][1].length + '</b><span>Ongoing</span></div><div><b>' + groups[1][1].length + '</b><span>Completed</span></div><div><b>' + cash(spent) + '</b><span>Spent so far</span></div></div>';
     return summary + groups.filter(g => g[1].length).map(([name, list]) => section(name + ' (' + list.length + ')', list.map(p => projectCard(p, fund)).join(''))).join('');
   }
-  const proposalName = p => p.publicTitle || p.title;
+  // Older public proposals and expense descriptions use the former project name.
+  const publicProjectText = text => typeof text === 'string'
+    ? text.replace(/\bDistrict Initiative Reading Park\b/gi, 'District Search for Best School Reading Park')
+    : text;
+  const proposalName = p => publicProjectText(p.publicTitle || p.title);
   const lead = () => onRole(E.leaders);
   function tabs() {
     const arr = [['home', 'Home', 'home'], ['proposals', 'Proposals', 'lightbulb'], ['projects', 'Projects', 'sprout'], ['funds', 'Funds', 'chart'], ['activities', 'Activities', 'calendar']];
@@ -563,7 +575,7 @@
     const latest=notices()[0];
     const announcement=latest?'<button class="notice-row" data-do="tab:updates"><span class="notice-symbol">'+icon('megaphone')+'</span><span><small>'+esc(date(latest.date))+'</small><strong>'+ut(titleCase(latest.title))+'</strong></span>'+icon('chevron','sm')+'</button>':empty('No announcements yet.');
     const soon=allActivities().filter(isUpcoming).sort((x,y)=>x.date.localeCompare(y.date)).slice(0,2).map(x=>'<button class="project-row" data-do="tab:activities"><span class="project-symbol">'+icon('calendar')+'</span><span><strong>'+ut(titleCase(x.title))+'</strong><small>'+esc(whenLine(x)+(x.audience==='officers'?' · Officers only':''))+'</small></span>'+icon('chevron','sm')+'</button>').join('');
-    const projectsList=db().projects.slice(0,2).map(p=>'<button class="project-row" data-do="tab:projects"><span class="project-symbol">'+icon(p.icon||'sprout')+'</span><span><strong>'+ut(titleCase(p.title))+'</strong>'+badge(p.status)+'</span>'+icon('chevron','sm')+'</button>').join('');
+    const projectsList=db().projects.slice(0,2).map(p=>'<button class="project-row" data-do="tab:projects" data-id="'+esc(p.id)+'"><span class="project-symbol">'+icon(p.icon||'sprout')+'</span><span><strong>'+ut(titleCase(p.title))+'</strong>'+badge(p.status)+'</span>'+icon('chevron','sm')+'</button>').join('');
     const join=isGuest()?'<div class="join-bod"><strong>Parent or SPTA Officer?</strong>'+btn('Sign in','tab:account')+'</div>':'';
     const cover=standIn()?notice('You are standing in for the '+E.roles[standIn()]+' until '+date(db().cover.until)+'. Their tasks appear in your list.'):'';
     return hero+cover+feedback+approvalList+section('Latest announcement',announcement)+section('Upcoming activities',soon||empty('No activities are planned yet.'))+section('SPTA projects',projectsList||empty('Approved SPTA projects will appear here.'))+join;
@@ -583,7 +595,7 @@
       if (p.status === 'awaiting_head' && canChair()) actions += btn('School Head already approved', 'dlg:headApproved', p.id, 'primary');
       if (E.publicProposal(p)) actions += btn(p.supporters?.includes(S.me) ? 'Supported' : 'Support idea', 'support', p.id, 'light', 'heart');
       if (me().role === 'head' || canChair()) actions += btn(p.reply ? 'Edit personal reply' : 'Send personal reply', 'dlg:proposalReply', p.id);
-      return card(proposalName(p), (p.publicText ? upara(p.publicText) : para(p.details)) + (lead() && !own ? fromLine(p) : '') + (own || lead() ? para(p.reason) : '') + (p.direct ? '<div class="entry-meta direct-note">' + icon('info', 'sm') + 'Added by the Chairperson</div>' : '') + (p.budget > 0 ? '<div class="entry-meta">Proposed SPTA allocation ' + cash(p.budget) + '</div>' : '') + proposalFund(p) + (lead() && p.reply ? '<div class="portal-note personal"><b>Personal Reply Sent</b>' + para(p.reply) + '</div>' : '') + (E.publicProposal(p) ? '<div class="entry-meta">' + Number(p.supports || 0) + ' parent supporters</div>' : ''), p.id + ' · ' + p.category, p.status, actions, false, !!p.publicTitle);
+      return card(proposalName(p), (p.publicText ? upara(publicProjectText(p.publicText)) : para(p.details)) + (lead() && !own ? fromLine(p) : '') + (own || lead() ? para(p.reason) : '') + (p.direct ? '<div class="entry-meta direct-note">' + icon('info', 'sm') + 'Added by the Chairperson</div>' : '') + (p.budget > 0 ? '<div class="entry-meta">Proposed SPTA allocation ' + cash(p.budget) + '</div>' : '') + proposalFund(p) + (lead() && p.reply ? '<div class="portal-note personal"><b>Personal Reply Sent</b>' + para(p.reply) + '</div>' : '') + (E.publicProposal(p) ? '<div class="entry-meta">' + Number(p.supports || 0) + ' parent supporters</div>' : ''), p.id + ' · ' + p.category, p.status, actions, false, !!p.publicTitle);
     }).join('') + '</div>';
   }
   function updates() {
@@ -730,7 +742,7 @@
       const project = entry.project && name(entry.project);
       const direction = incoming ? 'Money In' : 'Money Out';
       const explain = E.correctionNote(rows, entry);
-      return '<li class="movement-row' + (explain ? ' corrected' : '') + '"><div class="movement-heading"><strong>' + esc(entry.purpose) +
+      return '<li class="movement-row' + (explain ? ' corrected' : '') + '"><div class="movement-heading"><strong>' + esc(publicProjectText(entry.purpose)) +
         '</strong><b class="' + (incoming ? 'cash-in' : 'cash-out') + '">' +
         (incoming ? '+' : '−') + cash(entry.cents) + '</b></div><div class="movement-meta">' +
         direction + ' · ' + esc(date(entry.date)) + (project ? ' · ' + esc(project) : '') + '</div>' + (entry.receipt ? '<button type="button" class="receipt-link" data-do="receipt" data-id="' + esc(entry.id) + '">' + icon('file', 'sm') + '<span>View receipt</span></button>' : '') + (explain ? '<p class="correction-note">' + esc(explain) + '</p>' : '') + '</li>';
@@ -1001,8 +1013,14 @@
       r = db()?.resolutions?.find(i => i.id === id),
       b = db()?.ballots?.find(i => i.id === id),
       d = db()?.batches?.find(i => i.id === id);
-    if (kind === 'needAccount') return ['Sign in to send', signInPrompt('Guests can read everything here. To send a proposal, suggestion or private concern, sign in with your mobile number so the SPTA knows it comes from an ECES parent.') + btn('Keep browsing as a guest', 'close', '', 'text')];
-    if (kind === 'login') return ['Sign in', (S.known().length ? '<div class="known-accounts"><small>Accounts on this phone</small>' + S.known().map(x => '<button type="button" class="known-account" data-do="switchTo" data-id="' + esc(x.login) + '"><b>' + esc(x.name) + '</b><span>' + esc(mask(x.login)) + '</span></button>').join('') + '</div>' : '') + form('login', input('login', 'Mobile number', ui.prefill || '', 'tel', 'required autocomplete="username" placeholder="09171234567"') + input('password', 'Password', '', 'password', 'required autocomplete="current-password"'), 'Sign in') + '<div class="entry-actions">' + btn('Forgot password?', 'dlg:forgot', '', 'text') + btn('Create account', 'dlg:register', '', 'text') + '</div>'];
+    if (kind === 'needAccount') {
+      const message = {
+        support: 'Sign in to support this proposal.',
+        'dlg:inspection': 'Sign in to request a records inspection.'
+      }[id] || 'Guests can read everything here. To send a proposal, suggestion or private concern, sign in with your mobile number so the SPTA knows it comes from an ECES parent.';
+      return ['Sign in', signInPrompt(message) + btn('Keep browsing as a guest', 'close', '', 'text')];
+    }
+    if (kind === 'login') return ['Sign in', signInPrompt()];
     if (kind === 'forgot' && S.shared) return ['Reset your password', notice('Ask the SPTA Chairperson or the School Head for a one-time code. They will check who you are in person first. The code works once, within 30 minutes. Choose your new password yourself; never tell it to anyone.') + form('reset', input('mobile', 'Mobile number', ui.prefill || '', 'tel', 'required autocomplete="username" placeholder="09171234567"') + input('code', 'One-time code', '', 'text', 'required minlength="12" maxlength="16" autocomplete="one-time-code" autocapitalize="characters" placeholder="ABCD-EFGH-JKLM"') + input('password', 'New password (10 or more characters)', '', 'password', 'required minlength="10" maxlength="128" autocomplete="new-password"'), 'Save new password') + btn('Back to sign in', 'dlg:login', '', 'text')];
     if (kind === 'forgot') return ['Reset your password', notice('This works on a phone you have signed in on before. On a new phone, ask an SPTA officer for help.') + form('reset', input('mobile', 'Mobile number', ui.prefill || '', 'tel', 'required autocomplete="username" placeholder="09171234567"') + input('lastName', 'Last name', '', 'text', 'required maxlength="40" autocomplete="family-name"') + gradePair('homeroom', '', 'Your child’s grade and section, as you registered it') + input('password', 'New password (10 or more characters)', '', 'password', 'required minlength="10" maxlength="128" autocomplete="new-password"'), 'Save new password') + btn('Back to sign in', 'dlg:login', '', 'text')];
     if (kind === 'children') return [me().childName ? 'Other students' : 'My students', form('profileUpdate', '<div id="student-rows">' + (a.children || []).concat((a.children || []).length ? [] : ['']).map(x => studentRow(...splitChild(x))).join('') + '</div>' + btn('Add another student', 'addStudent', '', 'light', 'plus'), 'Save list')];
@@ -1047,7 +1065,7 @@
       return ['Add for School-Head approval', notice('Use this for a project the officers have already agreed on, or one that you decide needs no vote or resolution. It skips screening and the officers’ vote and goes straight to the School Head. On the resolution, everyone who signs counts as agreeing.') + form('chairProposal', input('title', 'Project title', '', 'text', 'required minlength="4" maxlength="100"') + select('category', 'Category', E.categories) + area('details', 'Project details', '', 'required minlength="8" maxlength="700"') + input('budget', 'Proposed SPTA allocation (₱)', '', 'number', 'required min="0" step="0.01"') + '<div class="fund-check ok" id="screen-fund" data-available="' + E.funding(db()).available + '">' + icon('info', 'sm') + '<span><b>SPTA funds available now: ' + cash(E.funding(db()).available) + '</b><span id="screen-fund-note">An allocation above this amount will be marked as needing fundraising.</span></span></div>' + ck('fundraising', 'This proposal seeks voluntary contributions.') + ck('noVote', 'This project does not need an officers’ vote or a resolution (for example a repair or renovation).') + ck('headApproved', 'The School Head already approved this project.') + '<div data-when="headApproved" data-values="yes">' + notice('The School Head already approved it, so it is posted as an approved project right away.') + input('date', 'Date the School Head approved', t(), 'date', 'max="' + t() + '"') + input('ga', 'General Assembly agreement reference (only if this seeks voluntary contributions)', '', 'text', '') + ck('concur', 'The School Head agreed to the voluntary contributions (only if this seeks voluntary contributions).') + '</div>', 'Send to the School Head').replace('>Send to the School Head</button>', '><span data-when="headApproved" data-values="no">Send to the School Head</span><span data-when="headApproved" data-values="yes">Post approved project</span></button>')];
     }
     if (kind === 'headApproved') return [p.publicTitle || p.title, '<div class="entry-meta step-line">Record the School Head’s approval</div>' + upara(p.publicText || p.details) + '<div class="entry-meta">Proposed SPTA allocation ' + cash(p.budget) + '</div>' + notice('Use this when the School Head has already approved this project, for example at a meeting or by message. It is recorded in the Change History under your name, and the School Head is told.') + (p.noVote ? notice('This project needs no officers’ vote or resolution, so it becomes an approved project right away.') : notice('The Secretary gets the draft resolution right away.')) + form('headApproved', ck('approved', 'The School Head already approved this project.', true) + input('date', 'Date the School Head approved', t(), 'date', 'required max="' + t() + '" min="' + p.created + '"') + (p.fundraising ? input('ga', 'General Assembly agreement reference') + ck('concur', 'The School Head agreed to the voluntary contributions.', true) : ''), 'Record approval', id)];
-    if (kind === 'head') return [p.publicTitle, '<div class="entry-meta step-line">For the School Head’s decision</div>' + upara(p.publicText) + (p.direct ? notice('Added by the Chairperson.') : '') + (p.noVote ? notice('The Chairperson marked this as not needing an officers’ vote or a resolution. Your approval is the final step.') : '') + '<div class="entry-meta">Proposed SPTA allocation ' + cash(p.budget) + '</div>' + proposalFund(p) + form('headDecision', select('decision', 'Decision', [['approve', 'Approve project'], ['return', p.noVote ? 'Return for a revised proposal' : 'Return for revised proposal and new vote'], ['decline', 'Decline']]) + (p.fundraising ? '<div data-when="decision" data-values="approve">' + input('ga', 'General Assembly agreement reference') + ck('concur', 'I record School-Head concurrence for the voluntary contributions.', true) + '</div>' : '') + '<div data-when="decision" data-values="return decline">' + area('reason', 'Reason for the parent') + '</div>', 'Record decision', id)];
+    if (kind === 'head') return [p.publicTitle, '<div class="entry-meta step-line">For the School Head’s decision</div>' + upara(publicProjectText(p.publicText)) + (p.direct ? notice('Added by the Chairperson.') : '') + (p.noVote ? notice('The Chairperson marked this as not needing an officers’ vote or a resolution. Your approval is the final step.') : '') + '<div class="entry-meta">Proposed SPTA allocation ' + cash(p.budget) + '</div>' + proposalFund(p) + form('headDecision', select('decision', 'Decision', [['approve', 'Approve project'], ['return', p.noVote ? 'Return for a revised proposal' : 'Return for revised proposal and new vote'], ['decline', 'Decline']]) + (p.fundraising ? '<div data-when="decision" data-values="approve">' + input('ga', 'General Assembly agreement reference') + ck('concur', 'I record School-Head concurrence for the voluntary contributions.', true) + '</div>' : '') + '<div data-when="decision" data-values="return decline">' + area('reason', 'Reason for the parent') + '</div>', 'Record decision', id)];
     if (kind === 'project' || kind === 'cancel') {
       const proj = db().projects.find(x => x.id === id);
       return [kind === 'cancel' ? 'Cancel project' : 'Update project', para(proj.title) + form('projectUpdate', kind === 'cancel' ? hidden('status', 'cancelled') + area('reason', 'Public cancellation reason') + area('remainder', 'What happened to the remaining ' + cash(proj.budget - E.projectSpend(db(), id)) + '?') : select('status', 'Status', [['in_progress', 'In progress'], ['completed', 'Completed']]) + select('owner', 'Project lead', db().accounts.filter(x => x.active && E.leaders.includes(x.role)).map(x => [x.id, E.roles[x.role] || x.role]), proj.owner) + area('phase', 'Public progress update', proj.phase) + input('progress', 'Progress (%)', proj.progress, 'number', 'required min="0" max="100" step="1"'), kind === 'cancel' ? 'Publish cancellation' : 'Publish progress', id)];
@@ -1432,7 +1450,7 @@
     openDialog('attachment', id);
   }
   function csvExport() {
-    const rows = [['Reference', 'Title', 'Status'], ...db().proposals.filter(p => E.publicProposal(p) && E.readableProposal(p, me())).map(p => [p.id, p.publicTitle, labels[p.status] || p.status])];
+    const rows = [['Reference', 'Title', 'Status'], ...db().proposals.filter(p => E.publicProposal(p) && E.readableProposal(p, me())).map(p => [p.id, proposalName(p), labels[p.status] || p.status])];
     const safe = v => {
       let s = String(v ?? '');
       if (/^[\s]*[=+@\-\t\r]/.test(s)) s = "'" + s;
@@ -1520,10 +1538,19 @@
         ui.printId = null;
         ui.message = '';
         render();
-        window.scrollTo(0, 0);
+        const project = next === 'projects' && id && document.getElementById('project-' + id);
+        if (project) {
+          project.querySelector('details').open = true;
+          const heading = project.querySelector('h3');
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: 'center' });
+        } else {
+          window.scrollTo(0, 0);
+        }
         return;
       }
-      if (guestOnly.includes(act) && isGuest()) return openDialog('needAccount', '');
+      if (guestOnly.includes(act) && isGuest()) return openDialog('needAccount', act);
       if (act.startsWith('dlg:')) {
         ui.queue = !!el.dataset.queue;
         return openDialog(act.slice(4), id);
