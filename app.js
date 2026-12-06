@@ -226,7 +226,7 @@
   }
   const fromLine = x => x.endorsed?.to === S.me && !lead() ? (x.sender?.homeroom ? '<div class="entry-meta">From a parent in ' + esc(x.sender.homeroom) + '</div>' : '') : x.sender?.name ? '<div class="entry-meta">From ' + esc(x.sender.name) + (x.sender.homeroom ? ' · ' + esc(x.sender.homeroom) : '') + '</div>' : '';
   function ownCases() {
-    return db().cases.filter(c => E.canSeeCase(me(), c) || standIn() && c.assigned === standIn());
+    return db().cases.filter(c => E.canSeeCase(me(), c) || !c.protection && standIn() && c.assigned === standIn());
   }
   // May this person change the status of, or reply to, a case? And may they add an internal note?
   const caseHandler = c => E.caseHandler(db(), me(), c);

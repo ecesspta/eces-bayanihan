@@ -210,6 +210,7 @@
       current = E.create(old);
       store.put(current, 'school');
     }
+    if (E.expire(current)) store.put(current, 'school');
     await finished;
     const sample = savedSample();
     if (sample && E.account(current, sample)?.active && E.account(current, sample)?.demo) actorId = sample;else {
