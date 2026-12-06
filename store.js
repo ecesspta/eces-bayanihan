@@ -170,8 +170,11 @@
     }
     return reply(response);
   }
-  function session(v) {
+  let sessionEpoch = 0, safetyProtocol = 0;
+  function session(v, epoch = sessionEpoch) {
+    if (epoch !== sessionEpoch) return current;
     if (apiBase && v.token) keep.set('eces-live-token', v.token);
+    safetyProtocol = v.safetyProtocol || 0;
     current = v.db;
     actorId = v.me || '';
     return current;
@@ -233,7 +236,7 @@
     current = base;
   }
   async function refresh() {
-    if (shared) return session(await api('state', undefined, true));
+    if (shared) { const epoch = sessionEpoch; return session(await api('state', undefined, true), epoch); }
     if (handle) current = await request(handle.transaction('state').objectStore('state').get('school'));
     await sweep().catch(() => {});
     if (!E.account(current, actorId)?.active) actorId = '';
@@ -241,12 +244,14 @@
   }
   async function run(action, payload, requestId = random()) {
     if (shared) {
+      if ((action === 'caseReturn' || action === 'caseSubmit' && payload.safety === true) && safetyProtocol < 2) throw Error("Child-safety reporting is temporarily unavailable while the school server is updated. Nothing has been sent. Contact the class adviser or school administration directly.");
+      const epoch = sessionEpoch;
       const res = await api('action', {
         action,
         payload,
         requestId
       }, true);
-      session(res);
+      session(res, epoch);
       return res.id;
     }
     if (!handle) {
@@ -454,23 +459,29 @@
     });
   }
   // Live only: end this account's sign-in on every phone.
+  function clearLiveSession() {
+    if (apiBase) keep.set('eces-live-token', '');
+    actorId = '';
+    // No prior private projection survives sign-out, including errors and late responses.
+    current = { ...E.create(), accounts: [], cases: [], batches: [], minutes: [], notes: [], audit: [], ballots: [], requests: [], proposals: [], projects: [], ledger: [], announcements: [], activities: [], resolutions: [] };
+    memoryFiles.clear();
+    memoryPins.clear();
+    rememberAccount();
+    sessionEpoch++;
+  }
+  async function endLiveSession(route) {
+    let result;
+    try { await api(route, {}); result = { remote: true }; }
+    catch (_) { result = { remote: false }; }
+    finally { clearLiveSession(); }
+    return result;
+  }
   async function logoutAll() {
     if (!shared) throw Error('This works in the live app only.');
-    try {
-      session(await api('logout-all', {}));
-    } finally {
-      if (apiBase) keep.set('eces-live-token', '');
-    }
+    return endLiveSession('logout-all');
   }
   async function logout() {
-    if (shared) {
-      try {
-        session(await api('logout', {}));
-      } finally {
-        if (apiBase) keep.set('eces-live-token', '');
-      }
-      return;
-    }
+    if (shared) return endLiveSession('logout');
     actorId = '';
     rememberSample();
     rememberAccount();
@@ -619,6 +630,7 @@
     get sessionOnly() {
       return !shared && !handle;
     },
+    get safetyReady() { return !shared || safetyProtocol >= 2; },
     get db() {
       return current;
     },

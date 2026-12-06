@@ -240,6 +240,16 @@
   // Records the result of every vote whose closing date has passed. Returns how many were closed.
   function expire(db) {
     let closed = 0;
+    // Repair reports created before protected routing was enforced. Never restore ordinary access.
+    for (const c of db.cases || []) if (!c.protection && (c.safety || (c.notes || []).some(n => n.text?.startsWith('Returned as not a child-protection concern:')))) {
+      const returned = (c.notes || []).find(n => n.text?.startsWith('Returned as not a child-protection concern:'));
+      c.protection = { at: c.sent || at(), by: c.owner, role: 'sender', direct: true, to: ['head'], pending: !returned && !c.toSchool,
+        ...(returned ? { assessment: { at: returned.at, by: returned.by, reason: returned.text } } : {}) };
+      c.safety = true;
+      c.toSchool = !!returned || !!c.toSchool;
+      c.track = 'protection';
+      closed++;
+    }
     for (const b of db.ballots || []) if (b.status === 'open' && voteCloses(b) < today()) try {
       if (settleVote(db, b, true)) {
         b.expired = true;
@@ -524,7 +534,7 @@
   function canSeeCase(actor, c) {
     if (actor.id === c.owner) return true;
     // A child-protection referral: only the school's intake roles, plus the Chairperson and Vice-Chairperson if they referred it themselves.
-    if (c.protection) return intakeOf(c).includes(actor.role) || !c.protection.direct && ['chair', 'vice'].includes(actor.role);
+    if (c.protection) return intakeOf(c).includes(actor.role) || !c.protection.direct && !c.protection.schoolOnly && ['chair', 'vice'].includes(actor.role);
     if (actor.role === c.assigned) return true;
     if (!onDesk(c)) return false;
     if (actor.id && c.endorsed?.to === actor.id) return true;
@@ -541,7 +551,7 @@
     return ['chair', 'vice'].includes(a.role) || !!c.forwarded && (a.role === 'head' || holds(db, a, 'secretary'));
   }
   // The SPTA officers who coordinate a child-protection referral.
-  const caseCoordinator = (db, a, c) => !!a?.active && !!c.protection && !c.protection.direct && ['chair', 'vice'].includes(a.role);
+  const caseCoordinator = (db, a, c) => !!a?.active && !!c.protection && !c.protection.direct && !c.protection.schoolOnly && ['chair', 'vice'].includes(a.role);
   // Who receives child-protection reports for the school. The School Head always does, once their account is set up.
   // The Secretary does only after the School Head designates her in the app (she is a teacher and the School Head's acting secretary).
   const intakeReady = x => !!x && x.active && !x.invite && !x.vacant;
@@ -2269,6 +2279,10 @@
       case 'caseSubmit':
         {
           const kind = choice(v.kind, ['suggestion', 'concern', 'inspection'], 'submission type');
+          if (v.safety === true) {
+            check(kind === 'concern', 'Choose “Private concern” for a child-safety report.');
+            check(intakeRoles(db).length, 'No authorized school account can receive this report yet. It has not been saved or sent. Contact the class adviser or school administration directly.');
+          }
           // Up to two photos as evidence, only on a suggestion or concern. The original file name is never kept, because it could name the sender.
           const given = Array.isArray(v.photos) ? v.photos.filter(Boolean) : [];
           check(given.length <= photosPerCase, 'You can attach up to ' + photosPerCase + ' photos.');
@@ -2522,30 +2536,19 @@
         }
       case 'caseReturn':
         {
-          // Not a child-protection matter after all (for example, a false or mistaken report): send it back to the Chairperson and Vice-Chairperson.
+          // An assessment changes handling, never the confidentiality of the original report.
           const c = get(db.cases, id);
-          // Deciding it is not a child-protection matter is an assessment, so only the School Head records it.
           check(c.protection && a.role === 'head' && caseHandler(db, a, c), 'Only the School Head can record that this is not a child-protection matter.');
           check(!['resolved', 'withdrawn'].includes(c.status), 'This is already closed.');
+          check(!c.protection.assessment, 'The school assessment is already recorded.');
           const reason = words(v.reason, 'Reason', 6, 350);
-          c.forwarded = c.protection.wasForwarded || null;
-          c.track = c.forwarded ? 'school' : undefined;
-          delete c.protection;
-          delete c.urgent;
-          delete c.safety;
-          delete c.toSchool;
-          delete c.schoolAck;
-          delete c.schoolHandling;
+          c.protection.schoolOnly = true;
+          c.protection.assessment = { at: at(), by: a.id, reason };
+          c.protection.ack = c.protection.ack || { at: at(), by: a.id, role: a.role };
           c.due = plusDays(today(), 3);
           c.notes = c.notes || [];
-          c.notes.push({
-            at: at(),
-            by: a.id,
-            role: a.role,
-            text: 'Returned as not a child-protection concern: ' + reason
-          });
-          db.accounts.filter(x => x.active && ['chair', 'vice'].includes(x.role)).forEach(x => note(db, x.id, c.id + ' · A concern was returned to you as not a child-protection matter. Read the note.'));
-          changed('Private case returned as not a child-protection concern');
+          c.notes.push({ at: at(), by: a.id, role: a.role, text: 'School assessment: not a child-protection concern. ' + reason });
+          changed('School assessment recorded; original report remains restricted');
           break;
         }
       case 'intakeSetting':
@@ -2577,6 +2580,8 @@
           const c = get(db.cases, id);
           check(c.protection && caseHandler(db, a, c), 'The school acknowledges a child-protection referral.');
           check(!c.protection.ack, 'This was already acknowledged.');
+          c.protection.pending = false;
+          c.toSchool = true;
           c.protection.ack = {
             at: at(),
             by: a.id

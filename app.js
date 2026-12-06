@@ -610,7 +610,8 @@
     const p = c.protection,
       school = E.caseHandler(db(), me(), c),
       late = !p.ack && Date.now() - Date.parse(p.at) > 86400000 && c.status !== 'resolved';
-    return '<div class="portal-note urgent"><b>' + icon('shield', 'sm') + 'Possible Child Protection Concern</b>' + para((p.direct ? 'Sent to the school by the parent on ' : 'Referred to the school on ') + longDate(p.at) + '.') + (p.ack ? badgeText('Acknowledged by the school · ' + date(p.ack.at.slice(0, 10))) : '<span class="badge await">' + esc(late ? 'Not yet acknowledged · Overdue' : 'Awaiting School Acknowledgment') + '</span>') + para('The school is responsible for assessing and addressing this concern.') + (p.direct ? '' : para('The SPTA may request additional information from the reporting parent to assist with the referral. All investigations, interviews, and appropriate interventions will be handled by authorized school personnel.')) + (c.senderStopped ? para('The parent asked the SPTA to stop following up. The school keeps the report.') : '') + (school ? para('Alerts appear only inside this app. There are no text messages or emails, so open the app every school day.') : '') + '</div>';
+    if (p.pending) return notice('Private report awaiting school intake. Contact the class adviser or school administration directly. The original report remains restricted.');
+    return (p.assessment ? notice('School assessment recorded: not a child-protection matter. The original report remains restricted to authorized school intake staff.') : '') + '<div class="portal-note urgent"><b>' + icon('shield', 'sm') + 'Possible Child Protection Concern</b>' + para((p.direct ? 'Sent to the school by the parent on ' : 'Referred to the school on ') + longDate(p.at) + '.') + (p.ack ? badgeText('Acknowledged by the school · ' + date(p.ack.at.slice(0, 10))) : '<span class="badge await">' + esc(late ? 'Not yet acknowledged · Overdue' : 'Awaiting School Acknowledgment') + '</span>') + para('The school is responsible for assessing and addressing this concern.') + (p.direct ? '' : para('The SPTA may request additional information from the reporting parent to assist with the referral. All investigations, interviews, and appropriate interventions will be handled by authorized school personnel.')) + (c.senderStopped ? para('The parent asked the SPTA to stop following up. The school keeps the report.') : '') + (school ? para('Alerts appear only inside this app. There are no text messages or emails, so open the app every school day.') : '') + '</div>';
   }
   function caseCard(c) {
     const gone = c.status === 'withdrawn',
@@ -620,18 +621,18 @@
       noter = caseNoter(c) && !(mine && !assigned);
     const late = assigned && db().settings.reminders && !gone && c.status !== 'resolved' && c.due < t();
     // A parent only reads that it went to the SPTA. Officers see who can read it.
-    const to = desk ? mine && !noter ? 'SPTA' : E.deskName : E.recipients[c.assigned] || E.roles[c.assigned];
+    const to = c.protection ? 'school' : desk ? mine && !noter ? 'SPTA' : E.deskName : E.recipients[c.assigned] || E.roles[c.assigned];
     const notes = (c.notes || []).map(x => '<div class="portal-note' + (x.followUp ? ' personal' : '') + '"><b>' + esc((x.followUp ? 'Follow-up · ' : x.toHead ? 'Note for the School Head · ' : 'Note · ') + (E.roles[x.role] || x.role)) + '</b>' + para(x.text) + '<small>' + esc(date(x.at.slice(0, 10))) + '</small></div>').join('');
     const body = para(c.body) + (c.hidden ? '<div class="entry-meta hidden-name">' + icon('lock', 'sm') + esc(mine ? 'You hid your name from the reviewer.' : 'Name hidden by the sender. Reply here in the app.') + '</div>' : (assigned || noter) && !mine ? fromLine(c) : '') + (mine ? tracker(c) : c.reply ? '<div class="portal-note personal"><b>' + (c.replyFor === 'head' ? 'Personal Reply Sent by the Secretary for the School Head' : 'Personal Reply Sent') + '</b>' + para(c.reply) + '</div>' : '') + (!mine || noter ? notes : '') + '<div class="entry-meta">Sent to the ' + esc(mine && c.toSchool ? 'school' : to) + (c.forwarded && !mine && !c.protection ? ' · Passed on to the School Head' + (c.forwarded.role && noter ? ' by the ' + esc(E.roles[c.forwarded.role] || '') : '') + ' ' + esc(date(c.forwarded.at.slice(0, 10))) : '') + (assigned && !gone ? ' · Next update by ' + esc(date(c.due)) : '') + (late ? ' · <b class="overdue">Overdue</b>' : '') + '</div>';
     const stopped = mine && c.senderStopped ? '<div class="entry-meta">' + icon('info', 'sm') + 'You asked the SPTA to stop following up. The school keeps the report it already received.</div>' : '';
-    const thread = stopped + (c.messages || []).map(m => '<div class="portal-note' + (m.from === 'sender' ? '' : ' personal') + '"><b>' + esc(mine ? (m.from === 'sender' ? 'Your answer' : 'The SPTA asked') : (m.from === 'sender' ? 'Answer from the sender' : 'Question to the sender')) + '</b>' + para(m.text) + '<small>' + esc(date(m.at.slice(0, 10))) + '</small></div>').join('') + (c.awaiting && !gone ? '<div class="entry-meta">' + icon('info', 'sm') + esc(mine ? 'Please answer so the SPTA can help.' : 'Waiting for the sender to answer.') + '</div>' : '');
+    const thread = stopped + (c.messages || []).map(m => '<div class="portal-note' + (m.from === 'sender' ? '' : ' personal') + '"><b>' + esc(mine ? (m.from === 'sender' ? 'Your answer' : (c.toSchool || c.protection ? 'The school asked' : 'The SPTA asked')) : (m.from === 'sender' ? 'Answer from the sender' : 'Question to the sender')) + '</b>' + para(m.text) + '<small>' + esc(date(m.at.slice(0, 10))) + '</small></div>').join('') + (c.awaiting && !gone ? '<div class="entry-meta">' + icon('info', 'sm') + esc(mine ? (c.toSchool || c.protection ? 'Please answer so the school can help.' : 'Please answer so the SPTA can help.') : 'Waiting for the sender to answer.') + '</div>' : '');
     const evidence = (c.photos || []).length ? '<div class="proj-photos case-photos" aria-label="Photo evidence">' + c.photos.map((ph, i) => '<button type="button" class="proj-photo" data-do="dlg:casePhoto" data-id="' + esc(c.id + '|' + i) + '" aria-label="' + esc('Open photo ' + (i + 1)) + '">' + photoImg({file: ph}, 'Photo evidence ' + (i + 1)) + '</button>').join('') + '</div>' : '';
     const desk2 = desk && ['chair', 'vice'].includes(me().role) && ['received', 'assigned'].includes(c.status) && !c.protection;
     const canForward = desk2 && !c.forwarded;
     const officerView = !mine && (assigned || noter || desk2);
     const asker = !mine && E.caseAsker(db(), me(), c);
     const track = !officerView ? '' : c.protection ? cpBanner(c) : c.safety ? '<div class="portal-note urgent"><b>' + icon('shield', 'sm') + 'Possible Child Protection Concern</b>' + para('The parent marked this as a child-safety concern, but no school account could receive it. The parent was told to contact the school directly. Refer it as soon as the School Head’s account is set up.') + '</div>' : c.track === 'grievance' ? '<div class="entry-meta">' + icon('info', 'sm') + 'PTA dispute · Formal grievance route. The School Head sets up the proper committee. No informal sanctions.</div>' : c.track === 'school' ? '<div class="entry-meta">' + icon('info', 'sm') + 'School matter · The School Head leads the action.</div>' : c.endorsed ? '<div class="entry-meta">' + icon('users', 'sm') + (c.endorsed.to === S.me ? 'Endorsed to you by the ' + esc(E.roles[c.endorsed.role] || '') + ' · ' + esc(date(c.endorsed.at.slice(0, 10))) : 'SPTA matter · Endorsed to the ' + esc(roleOf(c.endorsed.to)) + ' · ' + esc(date(c.endorsed.at.slice(0, 10)))) + '</div>' : '';
-    const actions = (mine && c.awaiting && !gone ? btn('Answer', 'dlg:caseAnswer', c.id, 'primary') : '') + (c.status === 'action_taken' && desk && !c.protection && ['chair', 'vice'].includes(me().role) ? btn('Verify outcome', 'dlg:caseVerify', c.id, 'primary') : '') + (assigned && !gone && (!c.protection || c.protection.ack) ? btn(c.protection ? 'Update or close' : c.status === 'received' ? 'Mark reviewed or reply' : 'Update or reply', 'dlg:reply', c.id) : '') + (c.protection && assigned && !c.protection.ack && !gone ? btn('Acknowledge referral', 'dlg:caseAck', c.id, 'primary') : '') + (asker && !gone && !c.awaiting && c.status !== 'resolved' ? btn('Ask for more details', 'dlg:caseAsk', c.id) : '') + (c.protection && assigned && me().role === 'head' && !mine && !gone && c.status !== 'resolved' ? btn('Not a child-protection concern', 'dlg:caseReturn', c.id) : '') + (desk2 && !c.forwarded ? (c.endorsed ? btn('Take back', 'caseTakeBack', c.id) : btn('Endorse to an officer', 'dlg:endorse', c.id)) : '') + (canForward ? btn('Pass on to the School Head', 'dlg:forward', c.id, 'primary') : '') + (desk2 && !gone ? btn('Child-protection concern', 'dlg:protect', c.id, 'danger') : '') + (noter && !gone && desk ? btn(!assigned && (holds('secretary') || c.protection) ? 'Record follow-up' : c.forwarded ? 'Add a note' : 'Add a private note', 'dlg:caseNote', c.id) : '') + (canWithdraw(c) ? btn(mine && c.urgent ? 'Stop follow-ups' : 'Withdraw', 'dlg:withdraw', c.id) : '');
+    const actions = (mine && c.awaiting && !gone ? btn('Answer', 'dlg:caseAnswer', c.id, 'primary') : '') + (c.status === 'action_taken' && desk && !c.protection && ['chair', 'vice'].includes(me().role) ? btn('Verify outcome', 'dlg:caseVerify', c.id, 'primary') : '') + (assigned && !gone && (!c.protection || c.protection.ack) ? btn(c.protection ? 'Update or close' : c.status === 'received' ? 'Mark reviewed or reply' : 'Update or reply', 'dlg:reply', c.id) : '') + (c.protection && assigned && !c.protection.ack && !gone ? btn('Acknowledge referral', 'dlg:caseAck', c.id, 'primary') : '') + (asker && !gone && !c.awaiting && c.status !== 'resolved' ? btn('Ask for more details', 'dlg:caseAsk', c.id) : '') + (c.protection && !c.protection.assessment && assigned && me().role === 'head' && !mine && !gone && c.status !== 'resolved' ? btn('Record school assessment', 'dlg:caseReturn', c.id) : '') + (desk2 && !c.forwarded ? (c.endorsed ? btn('Take back', 'caseTakeBack', c.id) : btn('Endorse to an officer', 'dlg:endorse', c.id)) : '') + (canForward ? btn('Pass on to the School Head', 'dlg:forward', c.id, 'primary') : '') + (desk2 && !gone ? btn('Child-protection concern', 'dlg:protect', c.id, 'danger') : '') + (noter && !gone && desk ? btn(!assigned && (holds('secretary') || c.protection) ? 'Record follow-up' : c.forwarded ? 'Add a note' : 'Add a private note', 'dlg:caseNote', c.id) : '') + (canWithdraw(c) ? btn(mine && c.urgent ? 'Stop follow-ups' : 'Withdraw', 'dlg:withdraw', c.id) : '');
     const shown = (c.urgent || c.protection) && !gone ? (c.status === 'resolved' ? 'cp_closed' : c.schoolHandling ? 'cp_handling' : c.schoolAck || c.protection?.ack ? 'cp_ack' : 'cp_referred') : c.status;
     return card(c.subject, track + body + thread + evidence, c.id + ' · ' + (c.kind === 'inspection' ? 'Records inspection request' : c.kind === 'concern' ? 'Private concern' : 'Private suggestion'), shown, actions);
   }
@@ -851,7 +852,7 @@
     const settings = intakeBox + (me().role === 'head' ? section('Follow-up settings', ['ack', 'reminders'].map(k => '<div class="list-line"><span>' + esc(k === 'ack' ? 'In-app submission acknowledgements' : 'Flag overdue feedback first') + '</span>' + btn(db().settings[k] ? 'Turn off' : 'Turn on', 'setting', k) + '</div>').join('')) : '');
     const passed = !['chair', 'vice'].includes(me().role);
     const endorsedOnly = passed && !lead() && !holds('secretary');
-    const intro = endorsedOnly ? para('The Chairperson or Vice-Chairperson endorsed these to you. Please act on them, reply to the sender here in the app, and mark each one “Action taken” with what was done. The Chairperson or Vice-Chairperson then verifies it and closes it.') : me().role === 'head' ? para('The Chairperson and Vice-Chairperson read every suggestion and private concern first. They pass on school matters and PTA disputes. Possible child-protection concerns are referred to the school right away. You, or the Secretary if you designate her, acknowledge each one; the school assesses and handles it under its child protection procedure. On other matters the Secretary can reply to the sender for you. When the action is done, mark it “Action taken”; the Chairperson or Vice-Chairperson verifies it and closes it.') : holds('secretary') && passed ? para('These were passed on to the School Head. You can reply to the sender for the School Head and record follow-ups. If the School Head has designated you, you also receive, acknowledge, coordinate and monitor child-protection referrals. Formal assessment, investigation and intervention remain the responsibility of authorized school personnel. When the action on an ordinary concern is done, mark it “Action taken”; the Chairperson or Vice-Chairperson verifies it and closes it.') : passed ? para('The Chairperson and Vice-Chairperson read every suggestion and private concern first. They pass on the ones worth your attention, with a note when they need more from you.') : para('Only you and the ' + (me().role === 'chair' ? 'Vice-Chairperson' : 'Chairperson') + ' can read what parents send. For each one: if a child may be in danger, refer it as a child-protection concern right away. Handle an SPTA matter yourselves or endorse it to an officer. Pass a school matter or a PTA dispute on to the School Head. When someone marks one “Action taken”, verify the outcome before closing it.');
+    const intro = endorsedOnly ? para('The Chairperson or Vice-Chairperson endorsed these to you. Please act on them, reply to the sender here in the app, and mark each one “Action taken” with what was done. The Chairperson or Vice-Chairperson then verifies it and closes it.') : me().role === 'head' ? para('The Chairperson and Vice-Chairperson review ordinary suggestions and private concerns. Direct child-safety reports go only to authorized school intake staff. Ordinary school matters and PTA disputes may be passed on to the school. You, or the Secretary if you designate her, acknowledge each one; the school assesses and handles it under its child protection procedure. On other matters the Secretary can reply to the sender for you. When the action is done, mark it “Action taken”; the Chairperson or Vice-Chairperson verifies it and closes it.') : holds('secretary') && passed ? para('These were passed on to the School Head. You can reply to the sender for the School Head and record follow-ups. If the School Head has designated you, you also receive, acknowledge, coordinate and monitor child-protection referrals. Formal assessment, investigation and intervention remain the responsibility of authorized school personnel. When the action on an ordinary concern is done, mark it “Action taken”; the Chairperson or Vice-Chairperson verifies it and closes it.') : passed ? para('The Chairperson and Vice-Chairperson read every suggestion and private concern first. They pass on the ones worth your attention, with a note when they need more from you.') : para('Only you and the ' + (me().role === 'chair' ? 'Vice-Chairperson' : 'Chairperson') + ' can read what parents send. For each one: if a child may be in danger, refer it as a child-protection concern right away. Handle an SPTA matter yourselves or endorse it to an officer. Pass a school matter or a PTA dispute on to the School Head. When someone marks one “Action taken”, verify the outcome before closing it.');
     return intro + section(kind === 'suggestion' ? (passed ? 'Suggestions passed on' : 'Suggestions sent to you') : kind === 'concern' ? (passed ? 'Concerns passed on' : 'Concerns sent to you') : endorsedOnly ? 'Endorsed to you' : passed ? 'Passed on to the School Head' : 'Sent to you', mine.map(caseCard).join('') || empty(kind ? 'Nothing here yet.' : passed ? 'Nothing has been passed on yet.' : 'No private cases sent to you.')) + others + (kind ? '' : settings);
   }
   // Change history: who acted, in which role, on what, what was decided and why. Only the School Head, Chairperson and Vice-Chairperson see it.
@@ -1141,7 +1142,7 @@
     if (kind === 'caseReturn') {
       const c = db().cases.find(x => x.id === id);
       if (!c) return ['Not a child-protection concern', empty('This is no longer here.')];
-      return ['Not a child-protection concern', para(c.subject) + notice('Use this if the school’s assessment finds this is not a child-protection matter, for example a mistaken or false report. It goes back to the Chairperson and Vice-Chairperson to handle as an ordinary concern.') + form('caseReturn', area('reason', 'What you found', '', 'required minlength="6" maxlength="350"'), 'Return', id)];
+      return ['Record school assessment', para(c.subject) + notice('Use this if the school’s assessment finds this is not a child-protection matter. The original report and assessment remain restricted to authorized school intake staff. Any SPTA referral must use a separate, authorized summary containing only the information needed.') + form('caseReturn', area('reason', 'What you found', '', 'required minlength="6" maxlength="350"'), 'Record assessment', id)];
     }
     if (kind === 'caseNote') {
       const c = db().cases.find(x => x.id === id);
@@ -1226,6 +1227,23 @@
     if (kind === 'photoAdd') return photoAddDialog(id);
     if (kind === 'reset') return ['Reset fictional records', notice('This clears the profiles, documents, votes and finance posts in this browser rehearsal.') + btn('Reset fictional demo', 'resetNow', '', 'danger')];
     return ['Account', empty('This action is unavailable.')];
+  }
+  function clearPrivateUI() {
+    cleanAttachment();
+    cleanScan();
+    for (const url of ui.photoUrls.values()) if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
+    if (ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
+    ui.photoUrls.clear();
+    ui.reviewed.clear();
+    ui.dialog = null;
+    ui.id = null;
+    ui.printRecord = null;
+    ui.printId = null;
+    ui.recovery = null;
+    ui.avatarUrl = '';
+    ui.avatarFor = '';
+    ui.prefill = '';
+    ui.queue = false;
   }
   function cleanAttachment() {
     if (!ui.attachment?.keep && ui.attachment?.url?.startsWith('blob:')) URL.revokeObjectURL(ui.attachment.url);
@@ -1358,7 +1376,7 @@
     intakeSetting: 'Child-protection intake updated.',
     caseAcknowledge: 'Referral acknowledged.',
     caseAnswer: 'Answer sent. Thank you.',
-    caseReturn: 'Returned to the Chairperson and Vice-Chairperson.',
+    caseReturn: 'School assessment recorded. The original report remains private to the school.',
     caseProtect: 'Referred to the school.',
     caseNote: 'Note saved.',
     proposalReply: 'Personal reply sent.',
@@ -1640,9 +1658,10 @@
       if (act === 'evidence' || act === 'minuteFile') return await attachment(act, id);
       if (act === 'receipt') return await receiptFile(id);
       if (act === 'logoutAll') {
-        await S.logoutAll();
+        const result = await S.logoutAll();
+        clearPrivateUI();
         ui.tab = 'home';
-        ui.message = 'Signed out on all phones.';
+        ui.message = result?.remote ? 'Signed out on all phones.' : 'Signed out on this device. Could not confirm sign-out on other phones. Reconnect and sign in to try again.';
         return render();
       }
       if (act === 'closeRecovery') {
@@ -1678,10 +1697,10 @@
         return openDialog('login', '');
       }
       if (act === 'logout') {
-        await S.logout();
+        const result = await S.logout();
+        clearPrivateUI();
         ui.tab = 'home';
-        ui.reviewed.clear();
-        ui.message = '';
+        ui.message = result?.remote === false ? 'Signed out on this device. The server could not confirm session revocation. Reconnect and sign in to try again.' : '';
         render();
         return;
       }
@@ -1890,6 +1909,7 @@
         if (payload.decision === 'post' && !batch.noPaper && !ui.reviewed.has(S.me + '|' + payload.stamp)) throw Error('Open the supporting original before approving this post.');
       }
       if (action === 'caseSubmit') {
+        if (payload.safety === true && !S.safetyReady) throw Error("Child-safety reporting is temporarily unavailable while the school server is updated. Nothing has been sent. Contact the class adviser or school administration directly.");
         const shots = ['evidence1', 'evidence2'].map(k => data.get(k)).filter(x => x && x.size);
         delete payload.evidence1;
         delete payload.evidence2;

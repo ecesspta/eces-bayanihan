@@ -8,7 +8,7 @@ globalThis.__SAMPLE_SHEET = "JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREY
 const __defs = {};
 const __cache = {};
 const require = id => { const k = __alias[id] || id; if (k === 'node:crypto') return { randomBytes: __rb, createHash: __ch, scryptSync: __sc, timingSafeEqual: __te }; if (!__cache[k]) { const m = { exports: {} }; __cache[k] = m; __defs[k](m, m.exports, require); } return __cache[k].exports; };
-const __alias = {"./examples.js":"../dist/examples.js"};
+const __alias = {"./examples.js":"../dist/examples.js","../workflows.js":"../dist/workflows.js"};
 __defs["../dist/examples.js"] = (module, exports, require) => {
 (function (root) {
   'use strict';
@@ -301,6 +301,16 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
   // Records the result of every vote whose closing date has passed. Returns how many were closed.
   function expire(db) {
     let closed = 0;
+    // Repair reports created before protected routing was enforced. Never restore ordinary access.
+    for (const c of db.cases || []) if (!c.protection && (c.safety || (c.notes || []).some(n => n.text?.startsWith('Returned as not a child-protection concern:')))) {
+      const returned = (c.notes || []).find(n => n.text?.startsWith('Returned as not a child-protection concern:'));
+      c.protection = { at: c.sent || at(), by: c.owner, role: 'sender', direct: true, to: ['head'], pending: !returned && !c.toSchool,
+        ...(returned ? { assessment: { at: returned.at, by: returned.by, reason: returned.text } } : {}) };
+      c.safety = true;
+      c.toSchool = !!returned || !!c.toSchool;
+      c.track = 'protection';
+      closed++;
+    }
     for (const b of db.ballots || []) if (b.status === 'open' && voteCloses(b) < today()) try {
       if (settleVote(db, b, true)) {
         b.expired = true;
@@ -585,7 +595,7 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
   function canSeeCase(actor, c) {
     if (actor.id === c.owner) return true;
     // A child-protection referral: only the school's intake roles, plus the Chairperson and Vice-Chairperson if they referred it themselves.
-    if (c.protection) return intakeOf(c).includes(actor.role) || !c.protection.direct && ['chair', 'vice'].includes(actor.role);
+    if (c.protection) return intakeOf(c).includes(actor.role) || !c.protection.direct && !c.protection.schoolOnly && ['chair', 'vice'].includes(actor.role);
     if (actor.role === c.assigned) return true;
     if (!onDesk(c)) return false;
     if (actor.id && c.endorsed?.to === actor.id) return true;
@@ -602,7 +612,7 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
     return ['chair', 'vice'].includes(a.role) || !!c.forwarded && (a.role === 'head' || holds(db, a, 'secretary'));
   }
   // The SPTA officers who coordinate a child-protection referral.
-  const caseCoordinator = (db, a, c) => !!a?.active && !!c.protection && !c.protection.direct && ['chair', 'vice'].includes(a.role);
+  const caseCoordinator = (db, a, c) => !!a?.active && !!c.protection && !c.protection.direct && !c.protection.schoolOnly && ['chair', 'vice'].includes(a.role);
   // Who receives child-protection reports for the school. The School Head always does, once their account is set up.
   // The Secretary does only after the School Head designates her in the app (she is a teacher and the School Head's acting secretary).
   const intakeReady = x => !!x && x.active && !x.invite && !x.vacant;
@@ -2330,6 +2340,10 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
       case 'caseSubmit':
         {
           const kind = choice(v.kind, ['suggestion', 'concern', 'inspection'], 'submission type');
+          if (v.safety === true) {
+            check(kind === 'concern', 'Choose “Private concern” for a child-safety report.');
+            check(intakeRoles(db).length, 'No authorized school account can receive this report yet. It has not been saved or sent. Contact the class adviser or school administration directly.');
+          }
           // Up to two photos as evidence, only on a suggestion or concern. The original file name is never kept, because it could name the sender.
           const given = Array.isArray(v.photos) ? v.photos.filter(Boolean) : [];
           check(given.length <= photosPerCase, 'You can attach up to ' + photosPerCase + ' photos.');
@@ -2583,30 +2597,19 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
         }
       case 'caseReturn':
         {
-          // Not a child-protection matter after all (for example, a false or mistaken report): send it back to the Chairperson and Vice-Chairperson.
+          // An assessment changes handling, never the confidentiality of the original report.
           const c = get(db.cases, id);
-          // Deciding it is not a child-protection matter is an assessment, so only the School Head records it.
           check(c.protection && a.role === 'head' && caseHandler(db, a, c), 'Only the School Head can record that this is not a child-protection matter.');
           check(!['resolved', 'withdrawn'].includes(c.status), 'This is already closed.');
+          check(!c.protection.assessment, 'The school assessment is already recorded.');
           const reason = words(v.reason, 'Reason', 6, 350);
-          c.forwarded = c.protection.wasForwarded || null;
-          c.track = c.forwarded ? 'school' : undefined;
-          delete c.protection;
-          delete c.urgent;
-          delete c.safety;
-          delete c.toSchool;
-          delete c.schoolAck;
-          delete c.schoolHandling;
+          c.protection.schoolOnly = true;
+          c.protection.assessment = { at: at(), by: a.id, reason };
+          c.protection.ack = c.protection.ack || { at: at(), by: a.id, role: a.role };
           c.due = plusDays(today(), 3);
           c.notes = c.notes || [];
-          c.notes.push({
-            at: at(),
-            by: a.id,
-            role: a.role,
-            text: 'Returned as not a child-protection concern: ' + reason
-          });
-          db.accounts.filter(x => x.active && ['chair', 'vice'].includes(x.role)).forEach(x => note(db, x.id, c.id + ' · A concern was returned to you as not a child-protection matter. Read the note.'));
-          changed('Private case returned as not a child-protection concern');
+          c.notes.push({ at: at(), by: a.id, role: a.role, text: 'School assessment: not a child-protection concern. ' + reason });
+          changed('School assessment recorded; original report remains restricted');
           break;
         }
       case 'intakeSetting':
@@ -2638,6 +2641,8 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
           const c = get(db.cases, id);
           check(c.protection && caseHandler(db, a, c), 'The school acknowledges a child-protection referral.');
           check(!c.protection.ack, 'This was already acknowledged.');
+          c.protection.pending = false;
+          c.toSchool = true;
           c.protection.ack = {
             at: at(),
             by: a.id
@@ -3167,7 +3172,7 @@ const {
   scryptSync,
   timingSafeEqual
 } = require('node:crypto');
-const E = require('../dist/workflows.js');
+const E = require('../workflows.js');
 const sampleId = ['head', 'chair', 'vice', 'secretary', 'treasurer', 'collector', 'parent', 'parent-2', ...Array.from({
   length: 44
 }, (_, i) => 'bod-' + (i + 1))];
@@ -3305,7 +3310,7 @@ function visible(db, me) {
     receipt
   }));
   // A hidden-name case reaches its reviewer without the sender's account or name. Only the database holds them.
-  out.cases = db.cases.filter(c => E.canSeeCase(me, c) || covers && c.assigned === covers).map(c => ({
+  out.cases = db.cases.filter(c => E.canSeeCase(me, c) || !c.protection && covers && c.assigned === covers).map(c => ({
     ...c,
     device: undefined
   })).map(c => c.hidden && c.owner !== me.id ? {
@@ -3457,6 +3462,7 @@ function createApi(store, config = {}) {
   const stay = a => a.role === 'parent' ? 24 * 30 : 8;
   const state = (db, me) => ({
     me: me?.id || '',
+    safetyProtocol: 2,
     db: visible(db, me)
   });
 
@@ -3488,7 +3494,7 @@ function createApi(store, config = {}) {
     if (!me) return false;
     // A profile picture is seen only by the person it belongs to.
     if (key === 'avatar-' + me.id) return true;
-    if (db.cases.some(c => (c.photos || []).some(x => x.key === key) && (E.canSeeCase(me, c) || E.covering(db, me) && c.assigned === E.covering(db, me)))) return true;
+    if (db.cases.some(c => (c.photos || []).some(x => x.key === key) && (E.canSeeCase(me, c) || !c.protection && E.covering(db, me) && c.assigned === E.covering(db, me)))) return true;
     if (E.leaders.includes(me.role) && db.projects.some(p => (p.photos || []).some(x => x.file.key === key))) return true;
     const finance = E.isChair(db, me) || me.role === 'treasurer';
     const holds = d => d.file?.key === key || d.history.some(h => h.file?.key === key);
@@ -3942,11 +3948,13 @@ function createApi(store, config = {}) {
             device
           });
         }
-        await brake('acct:' + E.loginKey(v.login), 10, 900000, 'Too many tries on this account. Wait 15 minutes, then try again.');
         const u = db.accounts.find(x => x.active && x.login === E.loginKey(v.login));
         const record = u && await store.getAuth(u.id);
         const digest = scryptSync(v.password, record?.salt || Buffer.alloc(16), 32);
-        if (!record || !timingSafeEqual(digest, Buffer.from(record.digest))) throw new HttpError(401, 'The mobile number or password is incorrect.');
+        if (!record || !timingSafeEqual(digest, Buffer.from(record.digest))) {
+          await brake('acct:' + E.loginKey(v.login), 10, 900000, 'Too many incorrect passwords on this account. Wait 15 minutes, then try again.');
+          throw new HttpError(401, 'The mobile number or password is incorrect.');
+        }
         if (E.deviceFull(db, u.id, device)) throw new HttpError(403, E.PHONE_FULL);
         const t = await store.atomic(async tx => {
           const tok = await setLogin(tx, u.id, stay(u));
@@ -4313,6 +4321,6 @@ Deno.serve(async request => {
   const r = await api.handle({ method: request.method, path: at < 0 ? url.pathname : url.pathname.slice(at), headers, ip, body });
   return new Response(r.body, {
     status: r.status,
-    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), ...r.headers }
+    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), 'X-ECES-Release': '20261206-1', ...r.headers }
   });
 });
