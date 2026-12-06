@@ -9,7 +9,7 @@ const {
   scryptSync,
   timingSafeEqual
 } = require('node:crypto');
-const E = require('../dist/workflows.js');
+const E = require('../workflows.js');
 const sampleId = ['head', 'chair', 'vice', 'secretary', 'treasurer', 'collector', 'parent', 'parent-2', ...Array.from({
   length: 44
 }, (_, i) => 'bod-' + (i + 1))];
@@ -109,12 +109,23 @@ function visible(db, me) {
     ballot: p.ballot,
     created: p.created
   });
-  // Photos waiting for the chairperson's approval, or returned, are seen only by the School Head, chairperson and Vice-Chairperson.
-  out.projects = db.projects.map(p => p.photos ? {
+  // Photos waiting for the Chairperson's approval, or returned, are seen only by the School Head, Chairperson and Vice-Chairperson.
+  // Families see only the money changes on a project; wording fixes and reopenings stay with the officers and the School Head.
+  out.projects = db.projects.map(p => ({
     ...p,
-    photos: lead ? p.photos : p.photos.filter(x => (x.status || 'approved') === 'approved')
-  } : p);
-  out.ledger = db.ledger.map(({
+    ...(p.photos ? {
+      photos: lead ? p.photos : p.photos.filter(x => (x.status || 'approved') === 'approved')
+    } : {}),
+    ...(p.history && !(board || lead) ? {
+      history: p.history.filter(h => E.moneyChanges.includes(h.kind))
+    } : {})
+  }));
+  // A project receipt the Chairperson posted is public. Older lines find it from their posted record.
+  const receiptOf = x => x.receipt || db.batches.find(b => b.id === x.batch && b.chairRecord && b.status === 'posted' && b.file)?.file;
+  out.ledger = db.ledger.map(x => ({
+    ...x,
+    receipt: receiptOf(x)
+  })).map(({
     id,
     date,
     direction,
@@ -122,7 +133,8 @@ function visible(db, me) {
     cents,
     project,
     corrects,
-    approver
+    approver,
+    receipt
   }) => ({
     id,
     date,
@@ -131,10 +143,11 @@ function visible(db, me) {
     cents,
     project,
     corrects,
-    approver
+    approver,
+    receipt
   }));
   // A hidden-name case reaches its reviewer without the sender's account or name. Only the database holds them.
-  out.cases = db.cases.filter(c => E.canSeeCase(me, c) || covers && c.assigned === covers).map(c => ({
+  out.cases = db.cases.filter(c => E.canSeeCase(me, c) || !c.protection && covers && c.assigned === covers).map(c => ({
     ...c,
     device: undefined
   })).map(c => c.hidden && c.owner !== me.id ? {
@@ -204,6 +217,8 @@ function visible(db, me) {
     }
     return x;
   }) : [];
+  // Show each open resolution with only the board members who have signed up today.
+  E.syncSigners(db);
   out.resolutions = db.resolutions.filter(r => governance || r.published).map(r => {
     if (printer) return r;
     const summary = {
@@ -212,6 +227,7 @@ function visible(db, me) {
       project: r.project,
       version: r.version,
       title: r.title,
+      kind: r.kind,
       state: r.state,
       published: r.published,
       approved: r.approved,
@@ -222,6 +238,9 @@ function visible(db, me) {
       ...summary,
       clause: r.clause,
       text: r.text,
+      purpose: r.purpose,
+      no: r.no,
+      sy: r.sy,
       meeting: r.meeting,
       date: r.date,
       budget: r.budget,
@@ -238,7 +257,7 @@ function visible(db, me) {
     };
   });
   out.notes = db.notes.filter(n => n.owner === me.id);
-  // The School Head, chairperson and Vice-Chairperson can trace every major change. Private case entries never leave the database.
+  // The School Head, Chairperson and Vice-Chairperson can trace every major change. Private case entries never leave the database.
   out.audit = lead ? db.audit.filter(x => !x.private && !/Private case|Hidden-name/.test(x.event)).slice(-400) : [];
   return out;
 }
@@ -280,6 +299,7 @@ function createApi(store, config = {}) {
   const stay = a => a.role === 'parent' ? 24 * 30 : 8;
   const state = (db, me) => ({
     me: me?.id || '',
+    safetyProtocol: 2,
     db: visible(db, me)
   });
 
@@ -302,12 +322,16 @@ function createApi(store, config = {}) {
       return credentials;
     });
   }
+  // A receipt posted to the funds log never changes under its key, and anyone may open it.
+  const isPublicReceipt = (db, key) => db.ledger.some(x => x.receipt?.key === key) || db.batches.some(b => b.chairRecord && b.status === 'posted' && b.file?.key === key && db.ledger.some(x => x.batch === b.id));
   async function canReadFile(db, me, key, tx) {
     if (db.projects.some(p => (p.photos || []).some(x => x.file.key === key && (x.status || 'approved') === 'approved'))) return true;
+    // Project receipts the Chairperson posted are public, so families can check each line of the funds log.
+    if (isPublicReceipt(db, key)) return true;
     if (!me) return false;
     // A profile picture is seen only by the person it belongs to.
     if (key === 'avatar-' + me.id) return true;
-    if (db.cases.some(c => (c.photos || []).some(x => x.key === key) && (E.canSeeCase(me, c) || E.covering(db, me) && c.assigned === E.covering(db, me)))) return true;
+    if (db.cases.some(c => (c.photos || []).some(x => x.key === key) && (E.canSeeCase(me, c) || !c.protection && E.covering(db, me) && c.assigned === E.covering(db, me)))) return true;
     if (E.leaders.includes(me.role) && db.projects.some(p => (p.photos || []).some(x => x.file.key === key))) return true;
     const finance = E.isChair(db, me) || me.role === 'treasurer';
     const holds = d => d.file?.key === key || d.history.some(h => h.file?.key === key);
@@ -448,7 +472,7 @@ function createApi(store, config = {}) {
           });
         }
         if (route === '/api/admin/seats' && req.method === 'POST') {
-          // The school's HPTA presidents, one vacant seat per section. Running it again only adds sections that are missing.
+          // The school's HPTA Presidents, one vacant seat per section. Running it again only adds sections that are missing.
           const v = JSON.parse((req.body || Buffer.alloc(0)).toString() || '{}');
           const added = await store.atomic(async tx => {
             const fresh = await tx.load();
@@ -457,13 +481,13 @@ function createApi(store, config = {}) {
             await tx.save(fresh);
             return n;
           });
-          await logAdmin('HPTA president seats added', String(added));
+          await logAdmin('HPTA President seats added', String(added));
           return send(201, {
             added
           });
         }
         if (route === '/api/admin/opening' && req.method === 'POST') {
-          // The treasurer's balance on a stated date, and optionally one project finished before the app.
+          // The Treasurer's balance on a stated date, and optionally one project finished before the app.
           const v = JSON.parse((req.body || Buffer.alloc(0)).toString() || '{}');
           const out = await store.atomic(async tx => {
             const fresh = await tx.load();
@@ -576,7 +600,8 @@ function createApi(store, config = {}) {
         if (route === '/api/state') return send(200, state(db, me));
         const printMatch = /^\/api\/resolutions\/([A-Za-z0-9-]+)\/print$/.exec(route);
         if (printMatch) {
-          if (!me || !E.printers.includes(me.role)) throw new HttpError(403, 'Official printing is restricted to the School Head, chairperson, Vice-Chairperson and secretary.');
+          if (!me || !E.printers.includes(me.role)) throw new HttpError(403, 'Official printing is restricted to the School Head, Chairperson, Vice-Chairperson and secretary.');
+          E.syncSigners(db);
           const record = db.resolutions.find(r => r.id === printMatch[1]);
           if (!record || record.state === 'draft') throw new HttpError(409, 'Release the reviewed version before printing.');
           return send(200, record);
@@ -595,7 +620,7 @@ function createApi(store, config = {}) {
           out.headers['Content-Security-Policy'] = "sandbox; default-src 'none'";
           out.headers['Content-Type'] = f.mime;
           // An approved project photo never changes under its key, so the phone may keep it. Everything else is private and not stored.
-          const publicPhoto = db.projects.some(p => (p.photos || []).some(x => x.file.key === key && (x.status || 'approved') === 'approved'));
+          const publicPhoto = db.projects.some(p => (p.photos || []).some(x => x.file.key === key && (x.status || 'approved') === 'approved')) || isPublicReceipt(db, key);
           out.headers['Cache-Control'] = publicPhoto ? 'private, max-age=31536000, immutable' : 'private, no-store';
           out.body = Buffer.from(f.data);
           return out;
@@ -633,7 +658,7 @@ function createApi(store, config = {}) {
       }
       if (route === '/api/files') {
         const staff = me && ['secretary', 'treasurer', 'collector', ...E.leaders].includes(me.role);
-        // Parents and HPTA presidents may upload photos only, as evidence on a suggestion or concern.
+        // Parents and HPTA Presidents may upload photos only, as evidence on a suggestion or concern.
         if (!me || !staff && !['parent', 'bod'].includes(me.role)) throw new HttpError(403, 'This role cannot upload records.');
         if (!staff) {
           await brake('photo:' + me.id, 6, 86400000, 'You can add up to 6 photos a day. Please try again tomorrow.');
@@ -659,7 +684,7 @@ function createApi(store, config = {}) {
       const v = JSON.parse(body.toString() || '{}');
       const passOk = p => typeof p === 'string' && p.length >= 10 && p.length <= 128;
       if (route === '/api/reset') {
-        // A new password needs a one-time code from the chairperson or the School Head. Knowing the phone, name or section is not enough.
+        // A new password needs a one-time code from the Chairperson or the School Head. Knowing the phone, name or section is not enough.
         await limit();
         if (!passOk(v.password)) throw new HttpError(400, 'Use a password of 10–128 characters.');
         let login = '';
@@ -703,7 +728,7 @@ function createApi(store, config = {}) {
           };
         });
         // The same answer whether the number, the code or its age was wrong, so nobody can learn which numbers have accounts.
-        if (!done) throw new HttpError(400, 'That code is not valid or has expired. Ask the SPTA chairperson or the School Head for a new one.');
+        if (!done) throw new HttpError(400, 'That code is not valid or has expired. Ask the SPTA Chairperson or the School Head for a new one.');
         return send(200, {
           ...state(done.fresh, done.a),
           token: done.t,
@@ -760,11 +785,13 @@ function createApi(store, config = {}) {
             device
           });
         }
-        await brake('acct:' + E.loginKey(v.login), 10, 900000, 'Too many tries on this account. Wait 15 minutes, then try again.');
         const u = db.accounts.find(x => x.active && x.login === E.loginKey(v.login));
         const record = u && await store.getAuth(u.id);
         const digest = scryptSync(v.password, record?.salt || Buffer.alloc(16), 32);
-        if (!record || !timingSafeEqual(digest, Buffer.from(record.digest))) throw new HttpError(401, 'The mobile number or password is incorrect.');
+        if (!record || !timingSafeEqual(digest, Buffer.from(record.digest))) {
+          await brake('acct:' + E.loginKey(v.login), 10, 900000, 'Too many incorrect passwords on this account. Wait 15 minutes, then try again.');
+          throw new HttpError(401, 'The mobile number or password is incorrect.');
+        }
         if (E.deviceFull(db, u.id, device)) throw new HttpError(403, E.PHONE_FULL);
         const t = await store.atomic(async tx => {
           const tok = await setLogin(tx, u.id, stay(u));
@@ -789,9 +816,9 @@ function createApi(store, config = {}) {
         return send(200, state(db, null));
       }
       if (route === '/api/recovery-code') {
-        // The chairperson or the School Head, after checking the parent's identity in person, makes a one-time code.
+        // The Chairperson or the School Head, after checking the parent's identity in person, makes a one-time code.
         // The code is shown once to the officer. Only its fingerprint is kept, it lasts 30 minutes and works once.
-        if (!me || !(me.role === 'head' || E.isChair(db, me))) throw new HttpError(403, 'Only the chairperson or the School Head can make a password code.');
+        if (!me || !(me.role === 'head' || E.isChair(db, me))) throw new HttpError(403, 'Only the Chairperson or the School Head can make a password code.');
         await brake('recovery-issue:' + me.id, 10, 3600000, 'Too many codes made in the last hour. Try again later.');
         const code = newCode();
         let login = '';
@@ -877,7 +904,7 @@ function createApi(store, config = {}) {
           if (!active || active.id !== me.id) throw new HttpError(400, 'Sign in again to continue.');
           if (v.action === 'financeReview' && v.payload.decision === 'post') {
             const batch = fresh.batches.find(d => d.id === v.payload.id);
-            if (batch?.status === 'pending' && !batch.noPaper && !(await tx.seen(tokenH, E.openStamp(batch)))) throw new HttpError(400, 'Open the current supporting original with the chairperson’s own sign-in before posting.');
+            if (batch?.status === 'pending' && !batch.noPaper && !(await tx.seen(tokenH, E.openStamp(batch)))) throw new HttpError(400, 'Open the current supporting original with the Chairperson’s own sign-in before posting.');
           }
           if (v.payload.file) {
             const f = await tx.fileMeta(v.payload.file.key);

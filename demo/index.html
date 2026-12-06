@@ -1394,6 +1394,21 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
 (function (root) {
   root.ECESFil = {
     exact: {
+"Child-safety reporting is temporarily unavailable while the school server is updated. Nothing has been sent. Contact the class adviser or school administration directly.": "Pansamantalang hindi magagamit ang pag-uulat tungkol sa kaligtasan ng bata habang ina-update ang server ng paaralan. Wala pang naipadala. Direktang makipag-ugnayan sa class adviser o administrasyon ng paaralan.",
+
+      "Record school assessment": "Itala ang pagsusuri ng paaralan",
+      "Record assessment": "Itala ang pagsusuri",
+      "School assessment recorded. The original report remains private to the school.": "Naitala ang pagsusuri ng paaralan. Nananatiling pribado sa paaralan ang orihinal na ulat.",
+      "Use this if the school’s assessment finds this is not a child-protection matter. The original report and assessment remain restricted to authorized school intake staff. Any SPTA referral must use a separate, authorized summary containing only the information needed.": "Gamitin ito kung ayon sa pagsusuri ng paaralan ay hindi ito usaping child protection. Ang orihinal na ulat at pagsusuri ay para lamang sa awtorisadong kawani ng paaralan. Anumang referral sa SPTA ay dapat hiwalay at awtorisadong buod na naglalaman lamang ng kinakailangang impormasyon.",
+      "School assessment recorded: not a child-protection matter. The original report remains restricted to authorized school intake staff.": "Naitala ang pagsusuri ng paaralan: hindi ito usaping child protection. Ang orihinal na ulat ay para lamang sa awtorisadong kawani ng paaralan.",
+      "Private report awaiting school intake. Contact the class adviser or school administration directly. The original report remains restricted.": "Naghihintay ang pribadong ulat ng pagtanggap ng paaralan. Direktang makipag-ugnayan sa class adviser o administrasyon ng paaralan. Nananatiling protektado ang orihinal na ulat.",
+      "The school asked": "Tanong ng paaralan",
+      "Please answer so the school can help.": "Mangyaring sumagot upang makatulong ang paaralan.",
+      "Signed out on this device. Could not confirm sign-out on other phones. Reconnect and sign in to try again.": "Naka-sign out na sa device na ito. Hindi makumpirma ang pag-sign out sa ibang phone. Kumonekta at mag-sign in upang subukan muli.",
+      "Signed out on this device. The server could not confirm session revocation. Reconnect and sign in to try again.": "Naka-sign out na sa device na ito. Hindi makumpirma ng server ang pagbawi ng session. Kumonekta at mag-sign in upang subukan muli.",
+      "No authorized school account can receive this report yet. It has not been saved or sent. Contact the class adviser or school administration directly.": "Wala pang awtorisadong account ng paaralan na makatatanggap ng ulat na ito. Hindi ito na-save o naipadala. Direktang makipag-ugnayan sa class adviser o administrasyon ng paaralan.",
+      "The Chairperson and Vice-Chairperson review ordinary suggestions and private concerns. Direct child-safety reports go only to authorized school intake staff. Ordinary school matters and PTA disputes may be passed on to the school. You, or the Secretary if you designate her, acknowledge each one; the school assesses and handles it under its child protection procedure. On other matters the Secretary can reply to the sender for you. When the action is done, mark it “Action taken”; the Chairperson or Vice-Chairperson verifies it and closes it.": "Sinusuri ng Chairperson at Vice-Chairperson ang mga karaniwang mungkahi at pribadong concern. Ang direktang ulat tungkol sa kaligtasan ng bata ay para lamang sa awtorisadong kawani ng paaralan. Maaaring ipasa sa paaralan ang karaniwang usaping pampaaralan at alitan sa PTA. Ikaw, o ang itinalaga mong Secretary, ang kumikilala sa pagtanggap ng bawat ulat; paaralan ang nagsusuri at humahawak nito ayon sa child protection procedure. Sa ibang usapin, maaaring sumagot ang Secretary para sa iyo. Kapag natapos ang aksyon, markahang “Action taken”; ibe-verify at isasara ito ng Chairperson o Vice-Chairperson.",
+
  "New to ECES Bayanihan?": "Bago ka ba sa ECES Bayanihan?",
  "Sign in to support this proposal.": "Mag-sign in para suportahan ang proposal na ito.",
  "Sign in to request a records inspection.": "Mag-sign in para humiling na masuri ang mga rekord.",
@@ -3755,6 +3770,16 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
   // Records the result of every vote whose closing date has passed. Returns how many were closed.
   function expire(db) {
     let closed = 0;
+    // Repair reports created before protected routing was enforced. Never restore ordinary access.
+    for (const c of db.cases || []) if (!c.protection && (c.safety || (c.notes || []).some(n => n.text?.startsWith('Returned as not a child-protection concern:')))) {
+      const returned = (c.notes || []).find(n => n.text?.startsWith('Returned as not a child-protection concern:'));
+      c.protection = { at: c.sent || at(), by: c.owner, role: 'sender', direct: true, to: ['head'], pending: !returned && !c.toSchool,
+        ...(returned ? { assessment: { at: returned.at, by: returned.by, reason: returned.text } } : {}) };
+      c.safety = true;
+      c.toSchool = !!returned || !!c.toSchool;
+      c.track = 'protection';
+      closed++;
+    }
     for (const b of db.ballots || []) if (b.status === 'open' && voteCloses(b) < today()) try {
       if (settleVote(db, b, true)) {
         b.expired = true;
@@ -3997,7 +4022,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
   function canSeeCase(actor, c) {
     if (actor.id === c.owner) return true;
     // A child-protection referral: only the school's intake roles, plus the chairperson and Vice-Chairperson if they referred it themselves.
-    if (c.protection) return intakeOf(c).includes(actor.role) || !c.protection.direct && ['chair', 'vice'].includes(actor.role);
+    if (c.protection) return intakeOf(c).includes(actor.role) || !c.protection.direct && !c.protection.schoolOnly && ['chair', 'vice'].includes(actor.role);
     if (actor.role === c.assigned) return true;
     if (!onDesk(c)) return false;
     if (actor.id && c.endorsed?.to === actor.id) return true;
@@ -4014,7 +4039,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     return ['chair', 'vice'].includes(a.role) || !!c.forwarded && (a.role === 'head' || holds(db, a, 'secretary'));
   }
   // The SPTA officers who coordinate a child-protection referral.
-  const caseCoordinator = (db, a, c) => !!a?.active && !!c.protection && !c.protection.direct && ['chair', 'vice'].includes(a.role);
+  const caseCoordinator = (db, a, c) => !!a?.active && !!c.protection && !c.protection.direct && !c.protection.schoolOnly && ['chair', 'vice'].includes(a.role);
   // Who receives child-protection reports for the school. The School Head always does, once their account is set up.
   // The secretary does only after the School Head designates her in the app (she is a teacher and the School Head's acting secretary).
   const intakeReady = x => !!x && x.active && !x.invite && !x.vacant;
@@ -5570,6 +5595,10 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
       case 'caseSubmit':
         {
           const kind = choice(v.kind, ['suggestion', 'concern', 'inspection'], 'submission type');
+          if (v.safety === true) {
+            check(kind === 'concern', 'Choose “Private concern” for a child-safety report.');
+            check(intakeRoles(db).length, 'No authorized school account can receive this report yet. It has not been saved or sent. Contact the class adviser or school administration directly.');
+          }
           // Up to two photos as evidence, only on a suggestion or concern. The original file name is never kept, because it could name the sender.
           const given = Array.isArray(v.photos) ? v.photos.filter(Boolean) : [];
           check(given.length <= photosPerCase, 'You can attach up to ' + photosPerCase + ' photos.');
@@ -5823,30 +5852,19 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
         }
       case 'caseReturn':
         {
-          // Not a child-protection matter after all (for example, a false or mistaken report): send it back to the chairperson and Vice-Chairperson.
+          // An assessment changes handling, never the confidentiality of the original report.
           const c = get(db.cases, id);
-          // Deciding it is not a child-protection matter is an assessment, so only the School Head records it.
           check(c.protection && a.role === 'head' && caseHandler(db, a, c), 'Only the School Head can record that this is not a child-protection matter.');
           check(!['resolved', 'withdrawn'].includes(c.status), 'This is already closed.');
+          check(!c.protection.assessment, 'The school assessment is already recorded.');
           const reason = words(v.reason, 'Reason', 6, 350);
-          c.forwarded = c.protection.wasForwarded || null;
-          c.track = c.forwarded ? 'school' : undefined;
-          delete c.protection;
-          delete c.urgent;
-          delete c.safety;
-          delete c.toSchool;
-          delete c.schoolAck;
-          delete c.schoolHandling;
+          c.protection.schoolOnly = true;
+          c.protection.assessment = { at: at(), by: a.id, reason };
+          c.protection.ack = c.protection.ack || { at: at(), by: a.id, role: a.role };
           c.due = plusDays(today(), 3);
           c.notes = c.notes || [];
-          c.notes.push({
-            at: at(),
-            by: a.id,
-            role: a.role,
-            text: 'Returned as not a child-protection concern: ' + reason
-          });
-          db.accounts.filter(x => x.active && ['chair', 'vice'].includes(x.role)).forEach(x => note(db, x.id, c.id + ' · A concern was returned to you as not a child-protection matter. Read the note.'));
-          changed('Private case returned as not a child-protection concern');
+          c.notes.push({ at: at(), by: a.id, role: a.role, text: 'School assessment: not a child-protection concern. ' + reason });
+          changed('School assessment recorded; original report remains restricted');
           break;
         }
       case 'intakeSetting':
@@ -5878,6 +5896,8 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
           const c = get(db.cases, id);
           check(c.protection && caseHandler(db, a, c), 'The school acknowledges a child-protection referral.');
           check(!c.protection.ack, 'This was already acknowledged.');
+          c.protection.pending = false;
+          c.toSchool = true;
           c.protection.ack = {
             at: at(),
             by: a.id
@@ -6353,8 +6373,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
 });
 
 </script>
-<script>
-/* Browser storage for the fictional rehearsal, or a scoped HTTP session in shared mode. */
+<script>/* Browser storage for the fictional rehearsal, or a scoped HTTP session in shared mode. */
 (function (root) {
   'use strict';
 
@@ -6526,8 +6545,11 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     }
     return reply(response);
   }
-  function session(v) {
+  let sessionEpoch = 0, safetyProtocol = 0;
+  function session(v, epoch = sessionEpoch) {
+    if (epoch !== sessionEpoch) return current;
     if (apiBase && v.token) keep.set('eces-live-token', v.token);
+    safetyProtocol = v.safetyProtocol || 0;
     current = v.db;
     actorId = v.me || '';
     return current;
@@ -6589,7 +6611,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     current = base;
   }
   async function refresh() {
-    if (shared) return session(await api('state', undefined, true));
+    if (shared) { const epoch = sessionEpoch; return session(await api('state', undefined, true), epoch); }
     if (handle) current = await request(handle.transaction('state').objectStore('state').get('school'));
     await sweep().catch(() => {});
     if (!E.account(current, actorId)?.active) actorId = '';
@@ -6597,12 +6619,14 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
   }
   async function run(action, payload, requestId = random()) {
     if (shared) {
+      if ((action === 'caseReturn' || action === 'caseSubmit' && payload.safety === true) && safetyProtocol < 2) throw Error("Child-safety reporting is temporarily unavailable while the school server is updated. Nothing has been sent. Contact the class adviser or school administration directly.");
+      const epoch = sessionEpoch;
       const res = await api('action', {
         action,
         payload,
         requestId
       }, true);
-      session(res);
+      session(res, epoch);
       return res.id;
     }
     if (!handle) {
@@ -6699,7 +6723,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
       throw e;
     }
   }
-  // An officer's first sign-in: the one-time invite code the chairperson gave them, their own mobile number and password.
+  // An officer's first sign-in: the one-time invite code the Chairperson gave them, their own mobile number and password.
   async function join(v) {
     password(v.password);
     if (!shared) throw Error('Officer invite codes work only on the school’s live app.');
@@ -6768,7 +6792,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
   async function practiceBallots(id) {
     if (shared) throw Error('Practice ballots are unavailable in the shared rehearsal.');
     const fill = base => {
-      if (!E.isChair(base, E.account(base, actorId))) throw Error('The chairperson adds practice ballots.');
+      if (!E.isChair(base, E.account(base, actorId))) throw Error('The Chairperson adds practice ballots.');
       const b = base.ballots.find(x => x.id === id && x.status === 'open');
       if (!b) throw Error('This ballot is closed.');
       let db = base;
@@ -6802,7 +6826,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
       throw e;
     }
   }
-  // Live only: the chairperson or the School Head makes a one-time password code for a parent they checked in person.
+  // Live only: the Chairperson or the School Head makes a one-time password code for a parent they checked in person.
   async function recoveryCode(mobile) {
     if (!shared) throw Error('This works in the live app only.');
     return await api('recovery-code', {
@@ -6810,23 +6834,29 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     });
   }
   // Live only: end this account's sign-in on every phone.
+  function clearLiveSession() {
+    if (apiBase) keep.set('eces-live-token', '');
+    actorId = '';
+    // No prior private projection survives sign-out, including errors and late responses.
+    current = { ...E.create(), accounts: [], cases: [], batches: [], minutes: [], notes: [], audit: [], ballots: [], requests: [], proposals: [], projects: [], ledger: [], announcements: [], activities: [], resolutions: [] };
+    memoryFiles.clear();
+    memoryPins.clear();
+    rememberAccount();
+    sessionEpoch++;
+  }
+  async function endLiveSession(route) {
+    let result;
+    try { await api(route, {}); result = { remote: true }; }
+    catch (_) { result = { remote: false }; }
+    finally { clearLiveSession(); }
+    return result;
+  }
   async function logoutAll() {
     if (!shared) throw Error('This works in the live app only.');
-    try {
-      session(await api('logout-all', {}));
-    } finally {
-      if (apiBase) keep.set('eces-live-token', '');
-    }
+    return endLiveSession('logout-all');
   }
   async function logout() {
-    if (shared) {
-      try {
-        session(await api('logout', {}));
-      } finally {
-        if (apiBase) keep.set('eces-live-token', '');
-      }
-      return;
-    }
+    if (shared) return endLiveSession('logout');
     actorId = '';
     rememberSample();
     rememberAccount();
@@ -6975,6 +7005,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     get sessionOnly() {
       return !shared && !handle;
     },
+    get safetyReady() { return !shared || safetyProtocol >= 2; },
     get db() {
       return current;
     },
@@ -7007,7 +7038,6 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     }
   };
 })(globalThis);
-
 </script>
 <script>
 (function (root) {
@@ -7780,7 +7810,8 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     const p = c.protection,
       school = E.caseHandler(db(), me(), c),
       late = !p.ack && Date.now() - Date.parse(p.at) > 86400000 && c.status !== 'resolved';
-    return '<div class="portal-note urgent"><b>' + icon('shield', 'sm') + 'Possible Child Protection Concern</b>' + para((p.direct ? 'Sent to the school by the parent on ' : 'Referred to the school on ') + longDate(p.at) + '.') + (p.ack ? badgeText('Acknowledged by the school · ' + date(p.ack.at.slice(0, 10))) : '<span class="badge await">' + esc(late ? 'Not yet acknowledged · Overdue' : 'Awaiting School Acknowledgment') + '</span>') + para('The school is responsible for assessing and addressing this concern.') + (p.direct ? '' : para('The SPTA may request additional information from the reporting parent to assist with the referral. All investigations, interviews, and appropriate interventions will be handled by authorized school personnel.')) + (c.senderStopped ? para('The parent asked the SPTA to stop following up. The school keeps the report.') : '') + (school ? para('Alerts appear only inside this app. There are no text messages or emails, so open the app every school day.') : '') + '</div>';
+    if (p.pending) return notice('Private report awaiting school intake. Contact the class adviser or school administration directly. The original report remains restricted.');
+    return (p.assessment ? notice('School assessment recorded: not a child-protection matter. The original report remains restricted to authorized school intake staff.') : '') + '<div class="portal-note urgent"><b>' + icon('shield', 'sm') + 'Possible Child Protection Concern</b>' + para((p.direct ? 'Sent to the school by the parent on ' : 'Referred to the school on ') + longDate(p.at) + '.') + (p.ack ? badgeText('Acknowledged by the school · ' + date(p.ack.at.slice(0, 10))) : '<span class="badge await">' + esc(late ? 'Not yet acknowledged · Overdue' : 'Awaiting School Acknowledgment') + '</span>') + para('The school is responsible for assessing and addressing this concern.') + (p.direct ? '' : para('The SPTA may request additional information from the reporting parent to assist with the referral. All investigations, interviews, and appropriate interventions will be handled by authorized school personnel.')) + (c.senderStopped ? para('The parent asked the SPTA to stop following up. The school keeps the report.') : '') + (school ? para('Alerts appear only inside this app. There are no text messages or emails, so open the app every school day.') : '') + '</div>';
   }
   function caseCard(c) {
     const gone = c.status === 'withdrawn',
@@ -7790,18 +7821,18 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
       noter = caseNoter(c) && !(mine && !assigned);
     const late = assigned && db().settings.reminders && !gone && c.status !== 'resolved' && c.due < t();
     // A parent only reads that it went to the SPTA. Officers see who can read it.
-    const to = desk ? mine && !noter ? 'SPTA' : E.deskName : E.recipients[c.assigned] || E.roles[c.assigned];
+    const to = c.protection ? 'school' : desk ? mine && !noter ? 'SPTA' : E.deskName : E.recipients[c.assigned] || E.roles[c.assigned];
     const notes = (c.notes || []).map(x => '<div class="portal-note' + (x.followUp ? ' personal' : '') + '"><b>' + esc((x.followUp ? 'Follow-up · ' : x.toHead ? 'Note for the School Head · ' : 'Note · ') + (E.roles[x.role] || x.role)) + '</b>' + para(x.text) + '<small>' + esc(date(x.at.slice(0, 10))) + '</small></div>').join('');
     const body = para(c.body) + (c.hidden ? '<div class="entry-meta hidden-name">' + icon('lock', 'sm') + esc(mine ? 'You hid your name from the reviewer.' : 'Name hidden by the sender. Reply here in the app.') + '</div>' : (assigned || noter) && !mine ? fromLine(c) : '') + (mine ? tracker(c) : c.reply ? '<div class="portal-note personal"><b>' + (c.replyFor === 'head' ? 'Personal Reply Sent by the Secretary for the School Head' : 'Personal Reply Sent') + '</b>' + para(c.reply) + '</div>' : '') + (!mine || noter ? notes : '') + '<div class="entry-meta">Sent to the ' + esc(mine && c.toSchool ? 'school' : to) + (c.forwarded && !mine && !c.protection ? ' · Passed on to the School Head' + (c.forwarded.role && noter ? ' by the ' + esc(E.roles[c.forwarded.role] || '') : '') + ' ' + esc(date(c.forwarded.at.slice(0, 10))) : '') + (assigned && !gone ? ' · Next update by ' + esc(date(c.due)) : '') + (late ? ' · <b class="overdue">Overdue</b>' : '') + '</div>';
     const stopped = mine && c.senderStopped ? '<div class="entry-meta">' + icon('info', 'sm') + 'You asked the SPTA to stop following up. The school keeps the report it already received.</div>' : '';
-    const thread = stopped + (c.messages || []).map(m => '<div class="portal-note' + (m.from === 'sender' ? '' : ' personal') + '"><b>' + esc(mine ? (m.from === 'sender' ? 'Your answer' : 'The SPTA asked') : (m.from === 'sender' ? 'Answer from the sender' : 'Question to the sender')) + '</b>' + para(m.text) + '<small>' + esc(date(m.at.slice(0, 10))) + '</small></div>').join('') + (c.awaiting && !gone ? '<div class="entry-meta">' + icon('info', 'sm') + esc(mine ? 'Please answer so the SPTA can help.' : 'Waiting for the sender to answer.') + '</div>' : '');
+    const thread = stopped + (c.messages || []).map(m => '<div class="portal-note' + (m.from === 'sender' ? '' : ' personal') + '"><b>' + esc(mine ? (m.from === 'sender' ? 'Your answer' : (c.toSchool || c.protection ? 'The school asked' : 'The SPTA asked')) : (m.from === 'sender' ? 'Answer from the sender' : 'Question to the sender')) + '</b>' + para(m.text) + '<small>' + esc(date(m.at.slice(0, 10))) + '</small></div>').join('') + (c.awaiting && !gone ? '<div class="entry-meta">' + icon('info', 'sm') + esc(mine ? (c.toSchool || c.protection ? 'Please answer so the school can help.' : 'Please answer so the SPTA can help.') : 'Waiting for the sender to answer.') + '</div>' : '');
     const evidence = (c.photos || []).length ? '<div class="proj-photos case-photos" aria-label="Photo evidence">' + c.photos.map((ph, i) => '<button type="button" class="proj-photo" data-do="dlg:casePhoto" data-id="' + esc(c.id + '|' + i) + '" aria-label="' + esc('Open photo ' + (i + 1)) + '">' + photoImg({file: ph}, 'Photo evidence ' + (i + 1)) + '</button>').join('') + '</div>' : '';
     const desk2 = desk && ['chair', 'vice'].includes(me().role) && ['received', 'assigned'].includes(c.status) && !c.protection;
     const canForward = desk2 && !c.forwarded;
     const officerView = !mine && (assigned || noter || desk2);
     const asker = !mine && E.caseAsker(db(), me(), c);
     const track = !officerView ? '' : c.protection ? cpBanner(c) : c.safety ? '<div class="portal-note urgent"><b>' + icon('shield', 'sm') + 'Possible Child Protection Concern</b>' + para('The parent marked this as a child-safety concern, but no school account could receive it. The parent was told to contact the school directly. Refer it as soon as the School Head’s account is set up.') + '</div>' : c.track === 'grievance' ? '<div class="entry-meta">' + icon('info', 'sm') + 'PTA dispute · Formal grievance route. The School Head sets up the proper committee. No informal sanctions.</div>' : c.track === 'school' ? '<div class="entry-meta">' + icon('info', 'sm') + 'School matter · The School Head leads the action.</div>' : c.endorsed ? '<div class="entry-meta">' + icon('users', 'sm') + (c.endorsed.to === S.me ? 'Endorsed to you by the ' + esc(E.roles[c.endorsed.role] || '') + ' · ' + esc(date(c.endorsed.at.slice(0, 10))) : 'SPTA matter · Endorsed to ' + esc(n(c.endorsed.to)) + ' · ' + esc(date(c.endorsed.at.slice(0, 10)))) + '</div>' : '';
-    const actions = (mine && c.awaiting && !gone ? btn('Answer', 'dlg:caseAnswer', c.id, 'primary') : '') + (c.status === 'action_taken' && desk && !c.protection && ['chair', 'vice'].includes(me().role) ? btn('Verify outcome', 'dlg:caseVerify', c.id, 'primary') : '') + (assigned && !gone && (!c.protection || c.protection.ack) ? btn(c.protection ? 'Update or close' : c.status === 'received' ? 'Mark reviewed or reply' : 'Update or reply', 'dlg:reply', c.id) : '') + (c.protection && assigned && !c.protection.ack && !gone ? btn('Acknowledge referral', 'dlg:caseAck', c.id, 'primary') : '') + (asker && !gone && !c.awaiting && c.status !== 'resolved' ? btn('Ask for more details', 'dlg:caseAsk', c.id) : '') + (c.protection && assigned && me().role === 'head' && !mine && !gone && c.status !== 'resolved' ? btn('Not a child-protection concern', 'dlg:caseReturn', c.id) : '') + (desk2 && !c.forwarded ? (c.endorsed ? btn('Take back', 'caseTakeBack', c.id) : btn('Endorse to an officer', 'dlg:endorse', c.id)) : '') + (canForward ? btn('Pass on to the School Head', 'dlg:forward', c.id, 'primary') : '') + (desk2 && !gone ? btn('Child-protection concern', 'dlg:protect', c.id, 'danger') : '') + (noter && !gone && desk ? btn(!assigned && (holds('secretary') || c.protection) ? 'Record follow-up' : c.forwarded ? 'Add a note' : 'Add a private note', 'dlg:caseNote', c.id) : '') + (canWithdraw(c) ? btn(mine && c.urgent ? 'Stop follow-ups' : 'Withdraw', 'dlg:withdraw', c.id) : '');
+    const actions = (mine && c.awaiting && !gone ? btn('Answer', 'dlg:caseAnswer', c.id, 'primary') : '') + (c.status === 'action_taken' && desk && !c.protection && ['chair', 'vice'].includes(me().role) ? btn('Verify outcome', 'dlg:caseVerify', c.id, 'primary') : '') + (assigned && !gone && (!c.protection || c.protection.ack) ? btn(c.protection ? 'Update or close' : c.status === 'received' ? 'Mark reviewed or reply' : 'Update or reply', 'dlg:reply', c.id) : '') + (c.protection && assigned && !c.protection.ack && !gone ? btn('Acknowledge referral', 'dlg:caseAck', c.id, 'primary') : '') + (asker && !gone && !c.awaiting && c.status !== 'resolved' ? btn('Ask for more details', 'dlg:caseAsk', c.id) : '') + (c.protection && !c.protection.assessment && assigned && me().role === 'head' && !mine && !gone && c.status !== 'resolved' ? btn('Record school assessment', 'dlg:caseReturn', c.id) : '') + (desk2 && !c.forwarded ? (c.endorsed ? btn('Take back', 'caseTakeBack', c.id) : btn('Endorse to an officer', 'dlg:endorse', c.id)) : '') + (canForward ? btn('Pass on to the School Head', 'dlg:forward', c.id, 'primary') : '') + (desk2 && !gone ? btn('Child-protection concern', 'dlg:protect', c.id, 'danger') : '') + (noter && !gone && desk ? btn(!assigned && (holds('secretary') || c.protection) ? 'Record follow-up' : c.forwarded ? 'Add a note' : 'Add a private note', 'dlg:caseNote', c.id) : '') + (canWithdraw(c) ? btn(mine && c.urgent ? 'Stop follow-ups' : 'Withdraw', 'dlg:withdraw', c.id) : '');
     const shown = (c.urgent || c.protection) && !gone ? (c.status === 'resolved' ? 'cp_closed' : c.schoolHandling ? 'cp_handling' : c.schoolAck || c.protection?.ack ? 'cp_ack' : 'cp_referred') : c.status;
     return card(c.subject, track + body + thread + evidence, c.id + ' · ' + (c.kind === 'inspection' ? 'Records inspection request' : c.kind === 'concern' ? 'Private concern' : 'Private suggestion'), shown, actions);
   }
@@ -8019,7 +8050,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     const settings = intakeBox + (me().role === 'head' ? section('Follow-up settings', ['ack', 'reminders'].map(k => '<div class="list-line"><span>' + esc(k === 'ack' ? 'In-app submission acknowledgements' : 'Flag overdue feedback first') + '</span>' + btn(db().settings[k] ? 'Turn off' : 'Turn on', 'setting', k) + '</div>').join('')) : '');
     const passed = !['chair', 'vice'].includes(me().role);
     const endorsedOnly = passed && !lead() && !holds('secretary');
-    const intro = endorsedOnly ? para('The chairperson or Vice-Chairperson endorsed these to you. Please act on them, reply to the sender here in the app, and mark each one “Action taken” with what was done. The chairperson or Vice-Chairperson then verifies it and closes it.') : me().role === 'head' ? para('The chairperson and Vice-Chairperson read every suggestion and private concern first. They pass on school matters and PTA disputes. Possible child-protection concerns are referred to the school right away. You, or the secretary if you designate her, acknowledge each one; the school assesses and handles it under its child protection procedure. On other matters the secretary can reply to the sender for you. When the action is done, mark it “Action taken”; the chairperson or Vice-Chairperson verifies it and closes it.') : holds('secretary') && passed ? para('These were passed on to the School Head. You can reply to the sender for the School Head and record follow-ups. If the School Head has designated you, you also receive, acknowledge, coordinate and monitor child-protection referrals. Formal assessment, investigation and intervention remain the responsibility of authorized school personnel. When the action on an ordinary concern is done, mark it “Action taken”; the chairperson or Vice-Chairperson verifies it and closes it.') : passed ? para('The chairperson and Vice-Chairperson read every suggestion and private concern first. They pass on the ones worth your attention, with a note when they need more from you.') : para('Only you and the ' + (me().role === 'chair' ? 'Vice-Chairperson' : 'chairperson') + ' can read what parents send. For each one: if a child may be in danger, refer it as a child-protection concern right away. Handle an SPTA matter yourselves or endorse it to an officer. Pass a school matter or a PTA dispute on to the School Head. When someone marks one “Action taken”, verify the outcome before closing it.');
+    const intro = endorsedOnly ? para('The chairperson or Vice-Chairperson endorsed these to you. Please act on them, reply to the sender here in the app, and mark each one “Action taken” with what was done. The chairperson or Vice-Chairperson then verifies it and closes it.') : me().role === 'head' ? para('The Chairperson and Vice-Chairperson review ordinary suggestions and private concerns. Direct child-safety reports go only to authorized school intake staff. Ordinary school matters and PTA disputes may be passed on to the school. You, or the secretary if you designate her, acknowledge each one; the school assesses and handles it under its child protection procedure. On other matters the secretary can reply to the sender for you. When the action is done, mark it “Action taken”; the chairperson or Vice-Chairperson verifies it and closes it.') : holds('secretary') && passed ? para('These were passed on to the School Head. You can reply to the sender for the School Head and record follow-ups. If the School Head has designated you, you also receive, acknowledge, coordinate and monitor child-protection referrals. Formal assessment, investigation and intervention remain the responsibility of authorized school personnel. When the action on an ordinary concern is done, mark it “Action taken”; the chairperson or Vice-Chairperson verifies it and closes it.') : passed ? para('The chairperson and Vice-Chairperson read every suggestion and private concern first. They pass on the ones worth your attention, with a note when they need more from you.') : para('Only you and the ' + (me().role === 'chair' ? 'Vice-Chairperson' : 'chairperson') + ' can read what parents send. For each one: if a child may be in danger, refer it as a child-protection concern right away. Handle an SPTA matter yourselves or endorse it to an officer. Pass a school matter or a PTA dispute on to the School Head. When someone marks one “Action taken”, verify the outcome before closing it.');
     return intro + section(kind === 'suggestion' ? (passed ? 'Suggestions passed on' : 'Suggestions sent to you') : kind === 'concern' ? (passed ? 'Concerns passed on' : 'Concerns sent to you') : endorsedOnly ? 'Endorsed to you' : passed ? 'Passed on to the School Head' : 'Sent to you', mine.map(caseCard).join('') || empty(kind ? 'Nothing here yet.' : passed ? 'Nothing has been passed on yet.' : 'No private cases sent to you.')) + others + (kind ? '' : settings);
   }
   // Change history: who acted, in which role, on what, what was decided and why. Only the School Head, chairperson and Vice-Chairperson see it.
@@ -8296,7 +8327,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     if (kind === 'caseReturn') {
       const c = db().cases.find(x => x.id === id);
       if (!c) return ['Not a child-protection concern', empty('This is no longer here.')];
-      return ['Not a child-protection concern', para(c.subject) + notice('Use this if the school’s assessment finds this is not a child-protection matter, for example a mistaken or false report. It goes back to the chairperson and Vice-Chairperson to handle as an ordinary concern.') + form('caseReturn', area('reason', 'What you found', '', 'required minlength="6" maxlength="350"'), 'Return', id)];
+      return ['Record school assessment', para(c.subject) + notice('Use this if the school’s assessment finds this is not a child-protection matter. The original report and assessment remain restricted to authorized school intake staff. Any SPTA referral must use a separate, authorized summary containing only the information needed.') + form('caseReturn', area('reason', 'What you found', '', 'required minlength="6" maxlength="350"'), 'Record assessment', id)];
     }
     if (kind === 'caseNote') {
       const c = db().cases.find(x => x.id === id);
@@ -8376,6 +8407,23 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     if (kind === 'photoAdd') return photoAddDialog(id);
     if (kind === 'reset') return ['Reset fictional records', notice('This clears the profiles, documents, votes and finance posts in this browser rehearsal.') + btn('Reset fictional demo', 'resetNow', '', 'danger')];
     return ['Account', empty('This action is unavailable.')];
+  }
+  function clearPrivateUI() {
+    cleanAttachment();
+    cleanScan();
+    for (const url of ui.photoUrls.values()) if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
+    if (ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
+    ui.photoUrls.clear();
+    ui.reviewed.clear();
+    ui.dialog = null;
+    ui.id = null;
+    ui.printRecord = null;
+    ui.printId = null;
+    ui.recovery = null;
+    ui.avatarUrl = '';
+    ui.avatarFor = '';
+    ui.prefill = '';
+    ui.queue = false;
   }
   function cleanAttachment() {
     if (ui.attachment?.url?.startsWith('blob:')) URL.revokeObjectURL(ui.attachment.url);
@@ -8497,7 +8545,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
     intakeSetting: 'Child-protection intake updated.',
     caseAcknowledge: 'Referral acknowledged.',
     caseAnswer: 'Answer sent. Thank you.',
-    caseReturn: 'Returned to the chairperson and Vice-Chairperson.',
+    caseReturn: 'School assessment recorded. The original report remains private to the school.',
     caseProtect: 'Referred to the school.',
     caseNote: 'Note saved.',
     proposalReply: 'Personal reply sent.',
@@ -8737,9 +8785,10 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
       }
       if (act === 'evidence' || act === 'minuteFile') return await attachment(act, id);
       if (act === 'logoutAll') {
-        await S.logoutAll();
+        const result = await S.logoutAll();
+        clearPrivateUI();
         ui.tab = 'home';
-        ui.message = 'Signed out on all phones.';
+        ui.message = result?.remote ? 'Signed out on all phones.' : 'Signed out on this device. Could not confirm sign-out on other phones. Reconnect and sign in to try again.';
         return render();
       }
       if (act === 'closeRecovery') {
@@ -8775,10 +8824,10 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
         return openDialog('login', '');
       }
       if (act === 'logout') {
-        await S.logout();
+        const result = await S.logout();
+        clearPrivateUI();
         ui.tab = 'home';
-        ui.reviewed.clear();
-        ui.message = '';
+        ui.message = result?.remote === false ? 'Signed out on this device. The server could not confirm session revocation. Reconnect and sign in to try again.' : '';
         render();
         return;
       }
@@ -8987,6 +9036,7 @@ globalThis.ECESSamplePhotoSizes = {"sample-photo-1": 44647, "sample-photo-2": 47
         if (payload.decision === 'post' && !batch.noPaper && !ui.reviewed.has(S.me + '|' + payload.stamp)) throw Error('Open the supporting original before approving this post.');
       }
       if (action === 'caseSubmit') {
+        if (payload.safety === true && !S.safetyReady) throw Error("Child-safety reporting is temporarily unavailable while the school server is updated. Nothing has been sent. Contact the class adviser or school administration directly.");
         const shots = ['evidence1', 'evidence2'].map(k => data.get(k)).filter(x => x && x.size);
         delete payload.evidence1;
         delete payload.evidence2;
