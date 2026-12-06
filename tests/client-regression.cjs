@@ -31,10 +31,22 @@ async function cacheTest(file,prefix,current){
  activate({waitUntil:p=>promise=p});await promise;
  check(file+' owns only obsolete caches',()=>assert.deepEqual(deleted,[prefix+'obsolete',...(prefix==='eces-live-'?['eces-live-other']:['eces-demo-other'])]));
 }
+async function legacyInit(){
+ const d=E.create();d.cases.push({id:'synthetic-legacy',kind:'concern',assigned:'chair',owner:'parent',body:'Fictional private report',status:'received',created:E.today(),notes:[{at:new Date().toISOString(),by:'head',text:'Returned as not a child-protection concern: synthetic'}]});
+ let persisted;
+ const handle={transaction(){const tx={objectStore:()=>({get(){const r={};queueMicrotask(()=>{r.result=d;r.onsuccess()});return r},put(x){persisted=structuredClone(x)}})};setTimeout(()=>tx.oncomplete(),0);return tx}};
+ const env={ECES:E,crypto:crypto.webcrypto,EventTarget,Map,Set,Blob,URL,AbortController,setTimeout,clearTimeout,document:{querySelector:()=>null},localStorage:{getItem:()=>null,removeItem(){},setItem(){}},sessionStorage:{getItem:()=>null,removeItem(){},setItem(){}},indexedDB:{open(){const req={};queueMicrotask(()=>{req.result=handle;req.onsuccess()});return req}}};
+ vm.createContext(env);vm.runInContext(fs.readFileSync(root+'/store.js','utf8'),env);await env.ECESStore.init();
+ const c=env.ECESStore.db.cases.find(x=>x.id==='synthetic-legacy');
+ check('legacy report protected before initial render',()=>assert(c.protection));
+ check('legacy restriction persisted at initial load',()=>assert(persisted.cases.find(x=>x.id===c.id).protection));
+ check('legacy original not visible to chair on initial load',()=>assert(!E.canSeeCase(E.account(d,'chair'),c)));
+}
 async function main(){
+ await legacyInit();
  for(const route of ['logout','logoutAll'])for(const mode of ['offline','server','malformed'])await scenario(route,mode);
  await scenario('logout','offline',0);
- await cacheTest('sw.js','eces-live-','eces-live-20261206-1');await cacheTest('demo/sw.js','eces-demo-','eces-demo-20261206-1');
+ await cacheTest('sw.js','eces-live-','eces-live-20261206-2');await cacheTest('demo/sw.js','eces-demo-','eces-demo-20261206-2');
  for(const file of ['demo/index.html','officers-demo/index.html']){
   const html=fs.readFileSync(root+'/'+file,'utf8');
   for(const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g))if(!/type=/.test(m[1]))new vm.Script(m[2]);

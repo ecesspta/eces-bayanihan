@@ -18,7 +18,7 @@ node tests/audit-regression.cjs
 node tests/client-regression.cjs
 ```
 
-The recorded run passed 70 domain/API assertions and 46 client/build/cache assertions. Fixtures and credentials are synthetic and use an in-memory database. These tests do not contact production.
+The recorded run passed 70 domain/API assertions and 49 client/build/cache assertions. Fixtures and credentials are synthetic and use an in-memory database. These tests do not contact production.
 
 The backend source now preserves the previously published bundle's newer receipt/projection fixes. The builder reads checked-in root source files and the existing sample PDF, so a fresh checkout can regenerate the reviewed function. Tests compare generated rule/core modules against their source.
 
