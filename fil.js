@@ -3,6 +3,8 @@
 (function (root) {
   root.ECESFil = {
     exact: {
+"The School Head already approved this allocation change.": "Naaprubahan na ng School Head ang pagbabagong ito sa alokasyon.",
+"Record the approval already given. The new allocation takes effect immediately without another action from the School Head.": "Itala ang naibigay nang approval. Agad na magkakabisa ang bagong alokasyon nang hindi na kailangan ng panibagong aksyon mula sa School Head.",
 "Posted to SPTA funds.": "Na-post sa pondo ng SPTA.",
 "Post to SPTA funds": "I-post sa pondo ng SPTA",
 "As Chairperson standing in for the Treasurer, you post this directly to SPTA funds. No Vice-Chairperson approval is needed.": "Bilang Chairperson na pumapalit sa Treasurer, direkta mong ipo-post ito sa pondo ng SPTA. Hindi kailangan ng approval ng Vice-Chairperson.",

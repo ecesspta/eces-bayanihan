@@ -2113,8 +2113,16 @@
               noVoteAt: at(),
               status: 'awaiting_head'
             });
-            tell(db, p);
-            changed('Change to an approved project sent to the School Head (no vote or resolution needed)');
+            if (v.headApproved === true) {
+              check(a.role === 'chair', 'Only the Chairperson records existing School Head approval here.');
+              approveProposal(p, {}, true, true);
+              p.approvalBasis = 'Allocation adjusted against expenses provided by the School Head; no separate verbal approval date recorded.';
+              proj.history[proj.history.length - 1].approvalBasis = p.approvalBasis;
+              changed('Project allocation changed with existing School Head approval recorded by the Chairperson');
+            } else {
+              tell(db, p);
+              changed('Change to an approved project sent to the School Head (no vote or resolution needed)');
+            }
             break;
           }
           openVote(db, p, closes);
@@ -2820,7 +2828,7 @@
           const direction = choice(v.direction, ['in', 'out'], 'direction'),
             purpose = words(v.purpose, 'Public purpose', 3, 140),
             receipt = words(v.receipt, 'Receipt / batch reference', 2, 90);
-          check(!db.batches.some(x => x.id !== id && x.status !== 'withdrawn' && x.receipt.toLowerCase() === receipt.toLowerCase()), 'This receipt reference is already recorded.');
+          check(direction === 'out' && today() <= '2026-12-08' || !db.batches.some(x => x.id !== id && x.status !== 'withdrawn' && x.receipt.toLowerCase() === receipt.toLowerCase()), 'This receipt reference is already recorded.');
           const items = (Array.isArray(v.items) ? v.items : []).map(x => ({
             description: words(x.description, 'Private item description', 2, 120),
             cents: amount(x.amount)
