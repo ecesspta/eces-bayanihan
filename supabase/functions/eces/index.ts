@@ -2949,10 +2949,28 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
             adjustment: v.adjustment || ''
           };
           if (prior && prior.adjustment) check(prior.adjustment === d.adjustment, 'Retain the original adjustment reference.');
+          // The elected Chairperson may post directly while covering the Treasurer.
+          // Other officers retain the existing independent review workflow.
+          const direct = a.role === 'chair' && covering(db, a) === 'treasurer';
+          if (direct) {
+            check(v.publicSafe === true, 'Confirm the purpose is safe to publish.');
+            if (direction === 'out') check(cents <= fundBalance(db), 'The verified cash balance is insufficient. Record the money received first.');
+            d.status = 'posted';
+            d.chairRecord = true;
+            d.reviewedBy = a.id;
+            d.reviewedAt = at();
+            const earlier = d.adjustment ? db.ledger.find(x => x.batch === d.adjustment) : null;
+            db.ledger.unshift({
+              id: newId(db, 'L'), batch: d.id, date: d.date, purpose,
+              direction, cents, project: d.project, chairRecord: true,
+              ...(file ? {receipt: file} : {}),
+              ...(earlier ? {corrects: earlier.id, approver: a.role} : {})
+            });
+          }
           if (prior) Object.assign(prior, d, {
             reason: ''
           });else db.batches.unshift(d);
-          changed(collecting ? 'Collection handover sent to the Treasurer' : 'Finance evidence submitted');
+          changed(direct ? 'Chairperson posted finance while standing in for the Treasurer' : collecting ? 'Collection handover sent to the Treasurer' : 'Finance evidence submitted');
           break;
         }
       case 'financeCheck':
@@ -4321,6 +4339,6 @@ Deno.serve(async request => {
   const r = await api.handle({ method: request.method, path: at < 0 ? url.pathname : url.pathname.slice(at), headers, ip, body });
   return new Response(r.body, {
     status: r.status,
-    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), 'X-ECES-Release': '20261206-1', ...r.headers }
+    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), 'X-ECES-Release': '20261207-2', ...r.headers }
   });
 });

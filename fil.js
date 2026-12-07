@@ -3,6 +3,10 @@
 (function (root) {
   root.ECESFil = {
     exact: {
+"Posted to SPTA funds.": "Na-post sa pondo ng SPTA.",
+"Post to SPTA funds": "I-post sa pondo ng SPTA",
+"As Chairperson standing in for the Treasurer, you post this directly to SPTA funds. No Vice-Chairperson approval is needed.": "Bilang Chairperson na pumapalit sa Treasurer, direkta mong ipo-post ito sa pondo ng SPTA. Hindi kailangan ng approval ng Vice-Chairperson.",
+"When you stand in for the Treasurer, your finance submissions post directly to SPTA funds under your name and stand-in role.": "Kapag pumapalit ka sa Treasurer, direktang mapo-post sa pondo ng SPTA ang mga isinusumite mong transaksyon, na may tala ng iyong pangalan at tungkuling ginagampanan.",
 "The Solar Panel Project advances the shared vision of the School Administration and SPTA Officers to modernize East Central Elementary School and build a more sustainable learning environment. By investing in renewable energy, the project aims to reduce electricity expenses and support the school’s growing operational and technology needs.": "Ang Proyektong Solar Panel ay naglalayong isulong ang magkatuwang na hangarin ng Pamunuan ng Paaralan at mga Opisyal ng SPTA na gawing mas makabago ang East Central Elementary School at lumikha ng kapaligirang pampagkatuto na makakalikasan at pangmatagalan. Sa paggamit ng nababagong enerhiya mula sa araw, layunin ng proyekto na mabawasan ang gastusin sa kuryente at matugunan ang lumalaking pangangailangan ng paaralan sa pang-araw-araw na operasyon at teknolohiya.",
 "Child-safety reporting is temporarily unavailable while the school server is updated. Nothing has been sent. Contact the class adviser or school administration directly.": "Pansamantalang hindi magagamit ang pag-uulat tungkol sa kaligtasan ng bata habang ina-update ang server ng paaralan. Wala pang naipadala. Direktang makipag-ugnayan sa class adviser o administrasyon ng paaralan.",
 
