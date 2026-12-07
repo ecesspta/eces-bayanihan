@@ -3,6 +3,15 @@
 (function (root) {
   root.ECESFil = {
     exact: {
+"Source of funds shown to parents": "Pinagmulan ng pondo na makikita ng mga magulang",
+"Collection / batch reference": "Reference ng koleksyon / batch",
+"Collection details": "Detalye ng koleksyon",
+"Collection source / description": "Pinagmulan / paglalarawan ng koleksyon",
+"Collection details and available records": "Detalye ng koleksyon at mga available na tala",
+"I verified the amount received and the collection details.": "Naberipika ko ang halagang natanggap at mga detalye ng koleksyon.",
+"No supporting document available yet": "Wala pang available na kalakip na dokumento",
+"The public description contains no identifying or bank details.": "Walang personal na pagkakakilanlan o detalye ng bangko sa pampublikong paglalarawan.",
+"Record how the funds were received, such as cash ticket payments, and what collection records are available. Receiving money does not allocate it to a project.": "Itala kung paano natanggap ang pondo, gaya ng cash na bayad sa tiket, at kung anong mga tala ng koleksyon ang mayroon. Ang pagtanggap ng pera ay hindi pa paglalaan nito sa isang proyekto.",
 "The School Head already approved this allocation change.": "Naaprubahan na ng School Head ang pagbabagong ito sa alokasyon.",
 "Record the approval already given. The new allocation takes effect immediately without another action from the School Head.": "Itala ang naibigay nang approval. Agad na magkakabisa ang bagong alokasyon nang hindi na kailangan ng panibagong aksyon mula sa School Head.",
 "Posted to SPTA funds.": "Na-post sa pondo ng SPTA.",
