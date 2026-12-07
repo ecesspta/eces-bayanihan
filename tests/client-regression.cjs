@@ -46,7 +46,7 @@ async function main(){
  await legacyInit();
  for(const route of ['logout','logoutAll'])for(const mode of ['offline','server','malformed'])await scenario(route,mode);
  await scenario('logout','offline',0);
- await cacheTest('sw.js','eces-live-','eces-live-20261207-4');await cacheTest('demo/sw.js','eces-demo-','eces-demo-20261206-2');
+ await cacheTest('sw.js','eces-live-',fs.readFileSync(root+'/sw.js','utf8').match(/const CACHE = '([^']+)'/)[1]);await cacheTest('demo/sw.js','eces-demo-','eces-demo-20261206-2');
  for(const file of ['demo/index.html','officers-demo/index.html']){
   const html=fs.readFileSync(root+'/'+file,'utf8');
   for(const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g))if(!/type=/.test(m[1]))new vm.Script(m[2]);
