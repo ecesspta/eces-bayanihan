@@ -1314,6 +1314,13 @@
     const language='<button type="button" class="lang-toggle" data-do="lang" aria-label="Change language"><span'+(fil?'':' class="on"')+'>EN</span><span'+(fil?' class="on"':'')+'>FIL</span></button>';
     return '<header class="mobile-bar"><div class="mobile-wordmark">'+seal+'<div><b>ECES Bayanihan</b><small><span class="tag-full">An East Central Elementary SPTA Initiative</span><span class="tag-short">An SPTA Initiative</span></small></div></div><div class="header-tools">'+language+accountButton+'</div></header>';
   }
+  function languageChanged() {
+    // Translate the existing screen instead of rebuilding financial or other
+    // unfinished forms. Values, uploads, signatures and focus stay in place.
+    const fil = ECESLang.lang === 'fil';
+    document.querySelectorAll('.lang-toggle span').forEach((span, i) => span.classList.toggle('on', i === (fil ? 1 : 0)));
+    updateConditions();
+  }
   function render() {
     const root=document.getElementById('app'), a=me();
     let html=header();
@@ -2027,7 +2034,7 @@
   window.addEventListener('offline', () => {
     if (S.shared) setLink(true);
   });
-  ECESLang.start(render);
+  ECESLang.start(languageChanged);
   S.init().then(() => {
     // Only the live app has a server that can translate typed text.
     if (S.shared) ECESLang.setRemote(texts => S.translateTexts(texts));
@@ -2046,7 +2053,7 @@
       }
     }
     announceBaseline();
-    ECESLang.start(render);
+    ECESLang.start(languageChanged);
     render();
     if (location.hash === '#privacy') openDialog('privacy', '');
     if (S.shared) setInterval(() => {

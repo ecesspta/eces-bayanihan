@@ -9,6 +9,10 @@
     lang = root.localStorage && root.localStorage.getItem(KEY) === 'fil' ? 'fil' : 'en';
   } catch (e) {}
   const misses = new Set();
+  // Remember only translated display text, never form values. Standalone pages
+  // can switch back to English without reloading or losing unsaved input.
+  const originals = new WeakMap(), originalAttrs = new WeakMap();
+  let originalTitle = null;
   const months = {
     Jan: 'Ene',
     Feb: 'Peb',
@@ -55,6 +59,7 @@
   };
   // Exact text first, then patterns, then sentence by sentence, then piece by piece around " · ".
   function lookup(core, depth = 0) {
+    if (depth > 8) return core;
     const w = words();
     prepared();
     if (own(w.exact, core)) return w.exact[core];
@@ -88,7 +93,7 @@
   const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
   // Text that officers typed for the community (marked class="ut") is translated by the server when it is available.
   // Private suggestions and concerns, names and contact details are never marked, so they are never sent.
-  const UT_KEY = 'eces-ut-fil',
+  const UT_KEY = 'eces-ut-taglish-v1',
     UT_LIMIT = 300;
   let utCache = {},
     utRemote = null,
@@ -104,7 +109,9 @@
   function utApply(n, hit) {
     const v = n.nodeValue;
     utDone.add(hit);
-    n.nodeValue = v.match(/^\s*/)[0] + hit + v.match(/\s*$/)[0];
+    const out = v.match(/^\s*/)[0] + hit + v.match(/\s*$/)[0];
+    originals.set(n, { source: v, target: out });
+    n.nodeValue = out;
   }
   function utSave() {
     const keys = Object.keys(utCache);
@@ -160,15 +167,25 @@
   function node(n) {
     if (n.nodeType === 3) {
       if (!skip(n.parentNode)) {
+        if (originals.get(n)?.target === n.nodeValue) return;
         const out = translate(n.nodeValue);
-        if (out !== n.nodeValue) n.nodeValue = out;else if (inUser(n.parentNode)) userText(n);
+        if (out !== n.nodeValue) {
+          originals.set(n, { source: n.nodeValue, target: out });
+          n.nodeValue = out;
+        } else if (inUser(n.parentNode)) userText(n);
       }
     } else if (n.nodeType === 1) {
       if (skipTag(n)) return;
       for (const a of ATTRS) if (n.hasAttribute(a)) {
+        const saved = originalAttrs.get(n) || {};
+        if (saved[a]?.target === n.getAttribute(a)) continue;
         const v = n.getAttribute(a),
           out = translate(v);
-        if (out !== v) n.setAttribute(a, out);
+        if (out !== v) {
+          saved[a] = { source: v, target: out };
+          originalAttrs.set(n, saved);
+          n.setAttribute(a, out);
+        }
       }
       if (n.tagName !== 'TEXTAREA') for (let c = n.firstChild; c; c = c.nextSibling) node(c);
     }
@@ -176,8 +193,27 @@
   function apply(scope) {
     if (lang !== 'fil' || !root.document) return;
     node(scope || root.document.body);
-    if (root.document.title) root.document.title = translate(root.document.title);
+    if (root.document.title && root.document.title !== originalTitle?.target) {
+      const source = root.document.title, target = translate(source);
+      if (source !== target) originalTitle = { source, target };
+      root.document.title = target;
+    }
     if (observer) observer.takeRecords();
+  }
+  function restore(n) {
+    if (!n) return;
+    if (n.nodeType === 3) {
+      const saved = originals.get(n);
+      if (saved && n.nodeValue === saved.target) n.nodeValue = saved.source;
+      originals.delete(n);
+    } else if (n.nodeType === 1) {
+      const saved = originalAttrs.get(n);
+      if (saved) for (const a of ATTRS) {
+        if (saved[a] && n.getAttribute(a) === saved[a].target) n.setAttribute(a, saved[a].source);
+      }
+      originalAttrs.delete(n);
+      for (let c = n.firstChild; c; c = c.nextSibling) restore(c);
+    }
   }
   function watch() {
     if (observer || !root.MutationObserver || !root.document || !root.document.body) return;
@@ -200,6 +236,11 @@
   }
   function set(next) {
     lang = next === 'fil' ? 'fil' : 'en';
+    if (lang === 'en' && root.document) {
+      restore(root.document.body);
+      if (originalTitle && root.document.title === originalTitle.target) root.document.title = originalTitle.source;
+      originalTitle = null;
+    }
     try {
       root.localStorage.setItem(KEY, lang);
     } catch (e) {}

@@ -11,7 +11,7 @@ document.getElementById('setup').onclick=function(){say('Working…');call('POST
 function codes(d){var t=d.note+'\n'+d.codes.map(function(c){return c[0]+'  '+c[1]}).join('\n');out.hidden=false;out.textContent=t;save('eces-officer-invites.txt',t);say('Done. Give each officer only their own code. They are shown once.')}
 document.getElementById('start').onclick=function(){var list=document.getElementById('officers').value.split('\n').map(function(l){return l.trim()}).filter(Boolean).map(function(l){var i=l.indexOf(':');return{role:l.slice(0,i).trim().toLowerCase(),name:l.slice(i+1).trim()}});
  if(!list.length||list.some(function(o){return !o.role||!o.name})){say('Write one officer per line as role: Full Name.');return}
- if(!confirm('Replace the fictional rehearsal with the real record? This cannot be undone.'))return;say('Working…');call('POST','/api/admin/start-live',{officers:list}).then(codes).catch(function(e){if(e)say(e.message)})};
+ if(!confirm(ECESLang.t('Replace the fictional rehearsal with the real record? This cannot be undone.')))return;say('Working…');call('POST','/api/admin/start-live',{officers:list}).then(codes).catch(function(e){if(e)say(e.message)})};
 document.getElementById('reissue').onclick=function(){say('Working…');call('POST','/api/admin/officer',{role:document.getElementById('orole').value.trim().toLowerCase(),name:document.getElementById('oname').value.trim()}).then(function(d){var t=d.role+'  '+d.code;out.hidden=false;out.textContent=t;say('Done. Give this code only to that officer. It is shown once.')}).catch(function(e){if(e)say(e.message)})};
 document.getElementById('addseats').onclick=function(){var seats=document.getElementById('seats').value.split('\n').map(function(l){return l.trim()}).filter(Boolean).map(function(l){var i=l.lastIndexOf('|');return{homeroom:l.slice(0,i).trim(),name:l.slice(i+1).trim()}});
  if(!seats.length||seats.some(function(o){return !o.homeroom||!o.name})){say('Write one section per line as Grade · Section | Name.');return}
@@ -31,7 +31,7 @@ function drawPeople(){var q=document.getElementById('pfind').value.trim().toLowe
  var list=allPeople.filter(function(p){if(f==='waiting'&&!p.waiting)return false;if(f&&f!=='waiting'&&p.status!==f)return false;return !q||(p.name+' '+p.seat+' '+(ROLE[p.role]||p.role)).toLowerCase().indexOf(q)>=0});
  if(!list.length){box.textContent='No one matches.';return}
  list.forEach(function(p){var d=document.createElement('div');d.style.cssText='background:#fff;border:1px solid #cdd6e6;border-radius:8px;padding:9px 11px;margin-top:8px;font-size:14px';
-  var h=document.createElement('b');h.textContent=p.name;d.appendChild(h);
+  var h=document.createElement('b');h.setAttribute('data-keep-language','');h.textContent=p.name;d.appendChild(h);
   var l1=document.createElement('div');l1.textContent=(ROLE[p.role]||p.role)+(p.seat?' · '+p.seat:'')+(p.mobile?' · '+p.mobile:'');d.appendChild(l1);
   var l2=document.createElement('div');l2.style.color=p.status==='active'?'#0b6b3a':p.status==='invited'||p.waiting?'#8a5a00':'#555';l2.textContent=(LABEL[p.status]||p.status)+(p.waiting?' · Waiting for officer approval':'')+' · Signed up '+day(p.joined)+' · Last sign-in '+day(p.last)+(p.phones?' · '+p.phones+' phone'+(p.phones===1?'':'s'):'');d.appendChild(l2);box.appendChild(d)})}
 function csv(){var rows=[['Name','Role','Grade and section','Mobile','Status','Waiting for officer approval','Signed up','Last sign-in','Phones']].concat(allPeople.map(function(p){return [p.name,ROLE[p.role]||p.role,p.seat,p.mobile,LABEL[p.status]||p.status,p.waiting?'yes':'',day(p.joined),day(p.last),p.phones]}));
@@ -46,3 +46,8 @@ document.getElementById('voted').onclick=function(){var g=function(i){return doc
  if(!body.title||!body.text||!body.budget||!body.date||!body.officers||!body.yes||!body.approved){say('Fill in the title, description, amount, vote date, officers, yes votes and approval date.');return}
  say('Working…');call('POST','/api/admin/voted-project',body).then(function(d){say('Done. '+d.id+' is a draft resolution waiting for the Secretary.')}).catch(function(e){if(e)say(e.message)})};
 document.getElementById('backup').onclick=function(){say('Working…');call('GET','/api/admin/export').then(function(d){save('eces-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(d));say('Backup downloaded. This is the main record only, without attachments. For a full backup see supabase/BACKUP.md. Keep it somewhere private.')}).catch(function(e){if(e)say(e.message)})};
+
+// Share the app language without reloading or clearing unsaved admin fields.
+ECESLang.start();
+ECESLang.apply();
+document.getElementById('admin-language').onclick=function(){ECESLang.toggle()};
