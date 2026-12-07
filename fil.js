@@ -3,6 +3,7 @@
 (function (root) {
   root.ECESFil = {
     exact: {
+"The Solar Panel Project advances the shared vision of the School Administration and SPTA Officers to modernize East Central Elementary School and build a more sustainable learning environment. By investing in renewable energy, the project aims to reduce electricity expenses and support the school’s growing operational and technology needs.": "Ang Proyektong Solar Panel ay naglalayong isulong ang magkatuwang na hangarin ng Pamunuan ng Paaralan at mga Opisyal ng SPTA na gawing mas makabago ang East Central Elementary School at lumikha ng kapaligirang pampagkatuto na makakalikasan at pangmatagalan. Sa paggamit ng nababagong enerhiya mula sa araw, layunin ng proyekto na mabawasan ang gastusin sa kuryente at matugunan ang lumalaking pangangailangan ng paaralan sa pang-araw-araw na operasyon at teknolohiya.",
 "Child-safety reporting is temporarily unavailable while the school server is updated. Nothing has been sent. Contact the class adviser or school administration directly.": "Pansamantalang hindi magagamit ang pag-uulat tungkol sa kaligtasan ng bata habang ina-update ang server ng paaralan. Wala pang naipadala. Direktang makipag-ugnayan sa class adviser o administrasyon ng paaralan.",
 
       "Record school assessment": "Itala ang pagsusuri ng paaralan",
