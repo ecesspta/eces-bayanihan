@@ -2177,7 +2177,15 @@
       "SPTA Vice-President": "SPTA Vice-President",
       "SPTA Secretary": "SPTA Secretary",
       "SPTA Treasurer": "SPTA Treasurer",
-      "SPTA Collecting and Disbursing Officer": "SPTA Collecting and Disbursing Officer"
+      "SPTA Collecting and Disbursing Officer": "SPTA Collecting and Disbursing Officer",
+      "San Fabian Fundraising Initiative Ticket Sales — 2nd Reported Collection": "Bayad sa mga ticket para sa San Fabian Fundraising Initiative — Ika-2 na naiulat na collection",
+      "San Fabian Fundraising Initiative Ticket Sales — Initial Collection": "Bayad sa mga ticket para sa San Fabian Fundraising Initiative — Unang collection",
+      "2 Kids Merchandising — Additional painting materials and tools": "2 Kids Merchandising — Karagdagang gamit at tools sa pagpipinta",
+      "2 Kids Merchandising — painting materials": "2 Kids Merchandising — Mga gamit sa pagpipinta",
+      "2 Kids Merchandising — sand ₱2,800; cement ₱7,200": "2 Kids Merchandising — Buhangin ₱2,800; semento ₱7,200",
+      "Bleauprint — printing": "Bleauprint — Pagpi-print",
+      "Invoice total ₱2,200; ₱589 previously posted.": "Total sa invoice: ₱2,200; na-post na dati ang ₱589.",
+      "No": "Hindi"
     },
     rules: [
       [/^Done\. (\d+) seats? added\.$/, "Tapos na. {1} posisyon ang naidagdag."],
@@ -2247,8 +2255,8 @@
       [/^Cancelled \((\d+)\)$/, "Kinansela ({1})"],
       [/^Status: (.+)$/, "Status: {1}"],
       [/^Proposed SPTA allocation (₱[\d,\.]+)$/, "Proposed na allocation ng SPTA {1}"],
-      [/^Needs fundraising · short by (₱[\d,\.]+)\.?$/, "Kailangan ng pangangalap ng pondo · kulang ng {1}."],
-      [/^SPTA funds available now cover (₱[\d,\.]+) of (₱[\d,\.]+)\.$/, "Sakop ng magagamit na pondo ng SPTA ngayon ang {1} ng {2}."],
+      [/^Needs fundraising · short by (₱[\d,\.]+)\.?$/, "Kailangan ng fundraising · kulang pa ng {1}."],
+      [/^SPTA funds available now cover (₱[\d,\.]+) of (₱[\d,\.]+)\.$/, "Available na pondo ng SPTA: {1} mula sa {2} na kailangan."],
       [/^Voting open · Proposed allocation (₱[\d,\.]+)$/, "Bukas ang botohan · Proposed na allocation {1}"],
       [/^You hid your name from the reviewer\.$/, "Itinago mo ang pangalan mo sa reviewer."],
       [/^The SPTA will not see your name or section and will reply here in the app\. You can do this (\d+) times a month\.$/, "Hindi makikita ng SPTA ang pangalan o section mo at sasagot ito rito sa app. Puwede mo itong gawin nang {1} beses kada buwan."],

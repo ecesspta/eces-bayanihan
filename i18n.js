@@ -83,7 +83,7 @@
     const lead = text.match(/^\s*/)[0],
       trail = text.match(/\s*$/)[0],
       core = text.trim().replace(/\s+/g, ' ');
-    if (!core || !hasWords(core)) return text;
+    if (!core || (!hasWords(core) && !known(core))) return text;
     const out = fixDates(lookup(core));
     if (out === core && !known(core)) misses.add(core);
     return out === core ? text : lead + out + trail;
