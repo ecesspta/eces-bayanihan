@@ -1,4 +1,4 @@
-const CACHE = 'eces-live-20261206-2';
+const CACHE = 'eces-live-20261207-1';
 const SHELL = ["./","app.js?v=20261206-2","assets/east-central-seal.png","assets/east-central-seal.webp","assets/favicon-48.png","assets/icons/apple-touch-icon.png","assets/icons/icon-192.png","assets/icons/icon-512.png","assets/icons/icon-maskable-512.png","connection.js","design.js","examples.js","fil.js?v=20261206-2","i18n.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","manifest.webmanifest","portal.css","scan.js","store.js?v=20261206-2","styles.css","workflows.js?v=20261206-2"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('eces-live-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
