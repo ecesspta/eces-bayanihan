@@ -235,20 +235,6 @@
   const passedOn = () => ownCases().filter(c => E.onDesk(c) && c.forwarded && c.owner !== S.me);
   // SPTA Projects page: a short summary, then projects grouped by where they stand.
   // Each card shows the few things people look for first; the rest opens under Details.
-  // What changed on an approved project, in plain words.
-  function changeLog(p) {
-    // Families see only changes that involve money. Officers and the School Head see every change.
-    const lines = (p.history || []).filter(h => officerLike() || E.moneyChanges.includes(h.kind)).map(h => {
-      const when = date(h.at.slice(0, 10));
-      if (h.kind === 'wording') return 'Wording corrected on ' + when + '.' + (h.reason ? ' ' + h.reason : '');
-      if (h.kind === 'lower') return 'Allocation lowered from ' + cash(h.from) + ' to ' + cash(h.to) + ' on ' + when + '. ' + h.reason;
-      if (h.kind === 'raise') return 'Allocation raised from ' + cash(h.from) + ' to ' + cash(h.to) + ' on ' + when + (p.noVote ? ', after the School Head’s approval. ' : ', after a new officer vote and the School Head’s approval. ') + h.reason;
-      if (h.kind === 'restore') return 'Allocation put back from ' + cash(h.from) + ' to ' + cash(h.to) + ' on ' + when + ', an amount the officers had already approved. ' + h.reason;
-      if (h.kind === 'reopen') return 'Reopened on ' + when + ' after it was marked completed. ' + h.reason;
-      return 'Purpose changed from “' + h.before + '” on ' + when + (p.noVote ? ', after the School Head’s approval.' : ', after a new officer vote and the School Head’s approval.') + ' Allocation ' + cash(h.to) + '. ' + h.reason;
-    });
-    return lines.length ? '<div class="change-log"><b>Changes</b>' + lines.map(x => '<p>' + esc(x) + '</p>').join('') + '</div>' : '';
-  }
   // Privacy Notice (November 2026). Three facts can be added once the school confirms them; each line shows only when filled in.
   const PRIVACY_FACTS = {
     controller: '', // Responsible organization or Personal Information Controller
@@ -448,7 +434,7 @@
     const progress = p.past ? '<div class="proj-nums"><span><b>Completed</b> before this app</span><span>No SPTA funds used</span></div>' : cancelled ? '' : '<div class="proj-bar" role="img" aria-label="' + done + '% done"><div style="width:' + done + '%"></div></div><div class="proj-nums"><span><b>' + done + '%</b> done</span><span><b>' + cash(spent) + '</b> of ' + cash(p.budget) + ' spent</span></div>' + (p.status === 'completed' || spent > p.budget ? '<div class="proj-nums cost-compare"><span>Budget <b>' + cash(p.budget) + '</b></span><span>' + (p.status === 'completed' ? 'Actual cost' : 'Spent so far') + ' <b>' + cash(spent) + '</b></span><span class="' + (spent > p.budget ? 'over' : 'under') + '">' + (spent > p.budget ? 'Over by ' : spent < p.budget ? 'Under by ' : 'On budget') + (spent === p.budget ? '' : '<b>' + cash(Math.abs(p.budget - spent)) + '</b>') + '</span></div>' : '');
     const cancel = cancelled ? '<div class="cancel-note"><b>Why It Was Cancelled</b>' + upara(p.reason) + '<b>Unused Funds</b>' + upara(p.remainder) + '</div>' : '';
     const flag = f?.short > 0 ? fundCheck(f.need, f.short) : '';
-    const details = '<details class="proj-details"><summary>Details</summary>' + cancel + upara(p.text) + row('Project lead', roleOf(p.owner)) + (p.approval ? row('Approved by the School Head', date(p.approval.headAt.slice(0, 10))) + (p.approval.recordedBy ? row('Approval recorded by', 'The Chairperson') : '') : '') + (p.past ? (p.sponsor ? row('Paid for by', p.sponsor) : '') + row('Completed on', date(p.changed)) + row('SPTA funds used', cash(0)) : row('SPTA allocation', cash(p.budget)) + row(cancelled ? 'Spent by cancellation' : 'Spent so far', cash(cancelled ? p.spentAtCancellation ?? spent : spent)) + (cancelled ? '' : (spent > p.budget ? row('Over budget by', cash(spent - p.budget)) : row(p.status === 'completed' ? 'Saved' : 'Not yet spent', cash(p.budget - spent))))) + (f && !f.short ? row('Funding', 'Covered by SPTA funds') : '') + projectReceipts(p) + changeLog(p) + (E.amendOpen(db(), p.id) ? '<div class="entry-meta">' + icon('info', 'sm') + 'A change to this project is waiting for a new officer vote or the School Head’s decision. The allocation stays ' + esc(cash(p.budget)) + ' until then.</div>' : '') + row('Reference', p.id + ' · updated ' + date(p.changed)) + (buttons ? '<div class="entry-actions">' + buttons + '</div>' : '') + '</details>';
+    const details = '<details class="proj-details"><summary>Details</summary>' + cancel + upara(p.text) + row('Project lead', roleOf(p.owner)) + (p.approval ? row('Approved by the School Head', date(p.approval.headAt.slice(0, 10))) + (p.approval.recordedBy ? row('Approval recorded by', 'The Chairperson') : '') : '') + (p.past ? (p.sponsor ? row('Paid for by', p.sponsor) : '') + row('Completed on', date(p.changed)) + row('SPTA funds used', cash(0)) : row('SPTA allocation', cash(p.budget)) + row(cancelled ? 'Spent by cancellation' : 'Spent so far', cash(cancelled ? p.spentAtCancellation ?? spent : spent)) + (cancelled ? '' : (spent > p.budget ? row('Over budget by', cash(spent - p.budget)) : row(p.status === 'completed' ? 'Saved' : 'Not yet spent', cash(p.budget - spent))))) + (f && !f.short ? row('Funding', 'Covered by SPTA funds') : '') + projectReceipts(p) + (E.amendOpen(db(), p.id) ? '<div class="entry-meta">' + icon('info', 'sm') + 'A change to this project is waiting for a new officer vote or the School Head’s decision. The allocation stays ' + esc(cash(p.budget)) + ' until then.</div>' : '') + row('Reference', p.id + ' · updated ' + date(p.changed)) + (buttons ? '<div class="entry-actions">' + buttons + '</div>' : '') + '</details>';
     return '<article id="project-' + esc(p.id) + '" class="proj is-' + esc(p.status) + '">' + top + progress + photoStrip(p) + flag + details + '</article>';
   }
   function projects() {
@@ -1235,7 +1221,7 @@
     if (kind === 'reopen') {
       const proj = db().projects.find(x => x.id === id);
       if (!proj) return ['Reopen project', empty('This project is no longer available.')];
-      return ['Reopen project', para(proj.title) + notice('Use this if the project was marked completed by mistake. It returns to Ongoing, and the reason is shown in its Changes list.') + form('projectReopen', area('reason', 'Why is it being reopened?', '', 'required minlength="8" maxlength="350"') + input('progress', 'Progress now (%)', 90, 'number', 'required min="0" max="99" step="1"'), 'Reopen project', id)];
+      return ['Reopen project', para(proj.title) + notice('Use this if the project was marked completed by mistake. It returns to Ongoing, and the reason is recorded in the project history.') + form('projectReopen', area('reason', 'Why is it being reopened?', '', 'required minlength="8" maxlength="350"') + input('progress', 'Progress now (%)', 90, 'number', 'required min="0" max="99" step="1"'), 'Reopen project', id)];
     }
     if (kind === 'photo') return photoDialog(id);
     if (kind === 'photoAdd') return photoAddDialog(id);
