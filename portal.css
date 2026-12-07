@@ -805,15 +805,15 @@ body.modal-open {
 .proj-details .entry-actions {margin-top:8px}
 .proj .cancel-note {font-size:13px}
 
-/* Project status colours: amber in progress, green approved and completed, rose cancelled.
+/* Project status colours: amber approved and in progress, green completed, rose cancelled.
    The status badge and the group heading say the same thing in words. */
 .proj {border-left-width:6px}
 .proj.is-in_progress {background:#fffaf0;border-color:#f1dfae;border-left-color:#e0a92e}
 .proj.is-in_progress .project-symbol {background:#fdeec2;color:#7a5a0c}
 .proj.is-in_progress .proj-bar div {background:#e0a92e}
-.proj.is-approved {background:#f1faf5;border-color:#c5e3d3;border-left-color:#1c9069}
-.proj.is-approved .project-symbol {background:#d6efe2;color:#14694c}
-.proj.is-approved .proj-bar div {background:#1c9069}
+.proj.is-approved {background:#fffaf0;border-color:#f1dfae;border-left-color:#e0a92e}
+.proj.is-approved .project-symbol {background:#fdeec2;color:#7a5a0c}
+.proj.is-approved .proj-bar div {background:#e0a92e}
 .proj.is-completed {background:#f1faf5;border-color:#c5e3d3;border-left-color:#1c9069}
 .proj.is-completed .project-symbol {background:#d6efe2;color:#14694c}
 .proj.is-completed .proj-bar div {background:#1c9069}
@@ -1058,3 +1058,6 @@ img[data-photo].failed {visibility:visible}
 .balance-math + .balance-carry {margin-top:8px}
 
 .attachment-loading {padding:48px 8px;text-align:center;color:var(--muted,#5f6b7a)}
+
+/* Approved projects await work; green is reserved for completed projects. */
+.proj.is-approved .badge.approved {background:#fff3d8;color:#9b6d06}
