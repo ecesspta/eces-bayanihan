@@ -184,6 +184,12 @@
     shared = tag('eces-mode') === 'shared' || !!apiBase;
     if (shared) {
       await refresh();
+      // One event per app opening, never on the 15-second refresh or on admin pages.
+      // Counting is optional: a blocked or unavailable counter must not stop the app.
+      if (!(typeof navigator !== 'undefined' && (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1'))) {
+        const event = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+        api('visit', { event }).catch(() => {});
+      }
       return;
     }
     try {
@@ -664,3 +670,4 @@
     }
   };
 })(globalThis);
+

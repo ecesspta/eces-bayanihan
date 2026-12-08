@@ -27,18 +27,19 @@ var allPeople=[];
 var LABEL={active:'Can sign in',invited:'Invited, not joined yet',vacant:'Vacant seat',deactivated:'Deactivated',sample:'Sample profile',no_access:'No sign-in'};
 var ROLE={parent:'Parent',head:'School Head',chair:'Chairperson',vice:'Vice-Chairperson',secretary:'Secretary',treasurer:'Treasurer',collector:'Collecting officer',bod:'HPTA president'};
 function day(t){return t?String(t).slice(0,10):'-'}
-function drawPeople(){var q=document.getElementById('pfind').value.trim().toLowerCase(),f=document.getElementById('pstatus').value,box=document.getElementById('peoplelist');box.textContent='';
- var list=allPeople.filter(function(p){if(f==='waiting'&&!p.waiting)return false;if(f&&f!=='waiting'&&p.status!==f)return false;return !q||(p.name+' '+p.seat+' '+(ROLE[p.role]||p.role)).toLowerCase().indexOf(q)>=0});
+function drawPeople(){var q=document.getElementById('pfind').value.trim().toLowerCase(),f=document.getElementById('pstatus').value,role=document.getElementById('prole').value,box=document.getElementById('peoplelist');box.textContent='';
+ var list=allPeople.filter(function(p){if(role==='parent'&&p.role!=='parent'||role==='officers'&&p.role==='parent')return false;if(f==='registered'&&!p.registered)return false;if(f==='waiting'&&!p.waiting)return false;if(f&&f!=='waiting'&&f!=='registered'&&p.status!==f)return false;return !q||(p.name+' '+p.seat+' '+(ROLE[p.role]||p.role)).toLowerCase().indexOf(q)>=0});
  if(!list.length){box.textContent='No one matches.';return}
  list.forEach(function(p){var d=document.createElement('div');d.style.cssText='background:#fff;border:1px solid #cdd6e6;border-radius:8px;padding:9px 11px;margin-top:8px;font-size:14px';
   var h=document.createElement('b');h.setAttribute('data-keep-language','');h.textContent=p.name;d.appendChild(h);
   var l1=document.createElement('div');l1.textContent=(ROLE[p.role]||p.role)+(p.seat?' · '+p.seat:'')+(p.mobile?' · '+p.mobile:'');d.appendChild(l1);
   var l2=document.createElement('div');l2.style.color=p.status==='active'?'#0b6b3a':p.status==='invited'||p.waiting?'#8a5a00':'#555';l2.textContent=(LABEL[p.status]||p.status)+(p.waiting?' · Waiting for officer approval':'')+' · Signed up '+day(p.joined)+' · Last sign-in '+day(p.last)+(p.phones?' · '+p.phones+' phone'+(p.phones===1?'':'s'):'');d.appendChild(l2);box.appendChild(d)})}
 function csv(){var rows=[['Name','Role','Grade and section','Mobile','Status','Waiting for officer approval','Signed up','Last sign-in','Phones']].concat(allPeople.map(function(p){return [p.name,ROLE[p.role]||p.role,p.seat,p.mobile,LABEL[p.status]||p.status,p.waiting?'yes':'',day(p.joined),day(p.last),p.phones]}));
- return rows.map(function(r){return r.map(function(c){c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\n')}
+ return rows.map(function(r){return r.map(function(c){c=String(c==null?'':c);if(/^[=+@\-\t\r]/.test(c))c="'"+c;return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\n')}
 document.getElementById('people').onclick=function(){say('Working…');call('GET','/api/admin/users').then(function(d){allPeople=d.people;var c=d.count,w=d.people.filter(function(p){return p.waiting}).length;
- document.getElementById('peoplesum').textContent=d.total+' accounts · '+(c.active||0)+' can sign in · '+(c.invited||0)+' invited, not joined · '+(c.vacant||0)+' vacant HPTA seats · '+w+' waiting for approval'+(c.deactivated?' · '+c.deactivated+' deactivated':'')+(c.sample?' · '+c.sample+' sample profiles':'');
+ document.getElementById('peoplesum').textContent=d.signups.total+' registered users · '+d.signups.parents+' parents · '+d.signups.officers+' officers. '+d.total+' total profiles · '+(c.active||0)+' can sign in · '+(c.invited||0)+' invited, not joined · '+(c.vacant||0)+' vacant HPTA seats · '+w+' waiting for approval'+(c.deactivated?' · '+c.deactivated+' deactivated':'')+(c.sample?' · '+c.sample+' sample profiles':'');
  document.getElementById('peoplebox').hidden=false;drawPeople();say('Done.')}).catch(function(e){if(e)say(e.message)})};
+document.getElementById('prole').onchange=drawPeople;
 document.getElementById('pfind').oninput=drawPeople;document.getElementById('pstatus').onchange=drawPeople;
 document.getElementById('peoplecsv').onclick=function(){if(!allPeople.length){say('Press Show all users first.');return}save('eces-users-'+new Date().toISOString().slice(0,10)+'.csv',csv());say('List downloaded. It holds personal details, so keep it private.')};
 document.getElementById('voted').onclick=function(){var g=function(i){return document.getElementById(i).value.trim()};
@@ -47,7 +48,17 @@ document.getElementById('voted').onclick=function(){var g=function(i){return doc
  say('Working…');call('POST','/api/admin/voted-project',body).then(function(d){say('Done. '+d.id+' is a draft resolution waiting for the Secretary.')}).catch(function(e){if(e)say(e.message)})};
 document.getElementById('backup').onclick=function(){say('Working…');call('GET','/api/admin/export').then(function(d){save('eces-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(d));say('Backup downloaded. This is the main record only, without attachments. For a full backup see supabase/BACKUP.md. Keep it somewhere private.')}).catch(function(e){if(e)say(e.message)})};
 
+document.getElementById('visitors').onclick=function(){say('Working…');call('GET','/api/admin/analytics').then(function(d){
+ var box=document.getElementById('visitorsum'),rows=document.getElementById('visitordays');box.textContent='';rows.textContent='';
+ document.getElementById('visitorstart').textContent='Counting started: '+(d.startedAt?new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:d.timezone}).format(new Date(d.startedAt)):'Not available')+' · Philippine time';
+ var t=d.totals,today=d.days[0]||{visitors:0,opens:0};
+ [['Today',today.visitors,today.opens],['Last 7 days',t.visitors7,t.opens7],['Last 30 days',t.visitors30,t.opens30],['Last 90 days',t.visitors,t.opens]].forEach(function(v){var p=document.createElement('p');p.textContent=v[0]+': '+v[1]+' unique browsers · '+v[2]+' app opens';box.appendChild(p)});
+ d.days.forEach(function(v){var tr=document.createElement('tr');[v.day,v.visitors,v.opens].forEach(function(value){var td=document.createElement('td');td.textContent=value;tr.appendChild(td)});rows.appendChild(tr)});
+ document.getElementById('visitorbox').hidden=false;say('Done.');
+ }).catch(function(e){if(e)say(e.message)})};
+
 // Share the app language without reloading or clearing unsaved admin fields.
 ECESLang.start();
 ECESLang.apply();
 document.getElementById('admin-language').onclick=function(){ECESLang.toggle()};
+

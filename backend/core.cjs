@@ -384,6 +384,24 @@ function createApi(store, config = {}) {
       const brake = async (key, n, ms, message) => {
         if (!(await store.hit(key, n, ms))) throw new HttpError(429, message);
       };
+      // Count app openings separately from the school record. Never store a name, account or raw device ID.
+      if (route === '/api/visit') {
+        if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
+        if (!cfg.originOk(req)) throw new HttpError(403, 'Cross-site request denied.');
+        if (!deviceHdr || !cfg.adminKey) throw new HttpError(400, 'A valid browser identifier is required.');
+        if ((req.body || Buffer.alloc(0)).length > 256) throw new HttpError(413, 'Request too large.');
+        let v;
+        try { v = JSON.parse((req.body || Buffer.alloc(0)).toString() || '{}'); }
+        catch { throw new HttpError(400, 'Invalid visit.'); }
+        if (!/^[a-f0-9]{32}$/.test(v.event || '')) throw new HttpError(400, 'Invalid visit.');
+        if (!store.recordVisit) throw new HttpError(503, 'Visitor counting is not available here.');
+        const visitor = tokenHash('visitor:' + cfg.adminKey + ':' + deviceHdr);
+        const event = tokenHash('visit:' + visitor + ':' + v.event);
+        await brake('visit-ip:' + tokenHash(req.ip || 'unknown'), 120, 60000, 'Too many visits.');
+        await brake('visit-browser:' + visitor, 60, 3600000, 'Too many visits.');
+        await store.recordVisit(visitor, event);
+        return send(200, { ok: true });
+      }
       // Admin routes use a long secret key, never a sign-in.
       if (route.startsWith('/api/admin/')) {
         const given = header(req, 'x-admin-key');
@@ -503,6 +521,10 @@ function createApi(store, config = {}) {
           if (out.project) await logAdmin('Project recorded from paper', out.project);
           return send(201, out);
         }
+        if (route === '/api/admin/analytics' && req.method === 'GET') {
+          if (!store.visitStats) throw new HttpError(503, 'Visitor counting is not available here.');
+          return send(200, await store.visitStats());
+        }
         if (route === '/api/admin/users' && req.method === 'GET') {
           // Everyone who has an account, with whether they can actually sign in. No passwords, codes or private messages.
           const snap = await store.load();
@@ -520,6 +542,7 @@ function createApi(store, config = {}) {
               seat: a.homeroom || '',
               mobile: mask(a.login),
               status,
+              registered: !a.demo && !a.vacant && !a.invite && !!(record || a.joinedAt || a.consent?.at),
               waiting: pending.has(a.id),
               joined: a.joinedAt || a.consent?.at || '',
               last: a.lastSignIn || '',
@@ -532,6 +555,7 @@ function createApi(store, config = {}) {
           return send(200, {
             total: people.length,
             count,
+            signups: { total: people.filter(p => p.registered).length, parents: people.filter(p => p.registered && p.role === 'parent').length, officers: people.filter(p => p.registered && p.role !== 'parent').length },
             people
           });
         }
@@ -945,3 +969,4 @@ module.exports = {
   tokenHash,
   SAMPLE_IDS
 };
+

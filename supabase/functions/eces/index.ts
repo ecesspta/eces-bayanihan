@@ -57,6 +57,7 @@ __defs["../dist/examples.js"] = (module, exports, require) => {
   else root.ECESExamples = seed;
 })(globalThis);
 
+
 };
 __defs["../dist/workflows.js"] = (module, exports, require) => {
 /* Shared rules for the browser and local server rehearsals. */
@@ -3185,6 +3186,7 @@ __defs["../dist/workflows.js"] = (module, exports, require) => {
   };
 });
 
+
 };
 __defs["../backend/core.cjs"] = (module, exports, require) => {
 'use strict';
@@ -3573,6 +3575,24 @@ function createApi(store, config = {}) {
       const brake = async (key, n, ms, message) => {
         if (!(await store.hit(key, n, ms))) throw new HttpError(429, message);
       };
+      // Count app openings separately from the school record. Never store a name, account or raw device ID.
+      if (route === '/api/visit') {
+        if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
+        if (!cfg.originOk(req)) throw new HttpError(403, 'Cross-site request denied.');
+        if (!deviceHdr || !cfg.adminKey) throw new HttpError(400, 'A valid browser identifier is required.');
+        if ((req.body || Buffer.alloc(0)).length > 256) throw new HttpError(413, 'Request too large.');
+        let v;
+        try { v = JSON.parse((req.body || Buffer.alloc(0)).toString() || '{}'); }
+        catch { throw new HttpError(400, 'Invalid visit.'); }
+        if (!/^[a-f0-9]{32}$/.test(v.event || '')) throw new HttpError(400, 'Invalid visit.');
+        if (!store.recordVisit) throw new HttpError(503, 'Visitor counting is not available here.');
+        const visitor = tokenHash('visitor:' + cfg.adminKey + ':' + deviceHdr);
+        const event = tokenHash('visit:' + visitor + ':' + v.event);
+        await brake('visit-ip:' + tokenHash(req.ip || 'unknown'), 120, 60000, 'Too many visits.');
+        await brake('visit-browser:' + visitor, 60, 3600000, 'Too many visits.');
+        await store.recordVisit(visitor, event);
+        return send(200, { ok: true });
+      }
       // Admin routes use a long secret key, never a sign-in.
       if (route.startsWith('/api/admin/')) {
         const given = header(req, 'x-admin-key');
@@ -3692,6 +3712,10 @@ function createApi(store, config = {}) {
           if (out.project) await logAdmin('Project recorded from paper', out.project);
           return send(201, out);
         }
+        if (route === '/api/admin/analytics' && req.method === 'GET') {
+          if (!store.visitStats) throw new HttpError(503, 'Visitor counting is not available here.');
+          return send(200, await store.visitStats());
+        }
         if (route === '/api/admin/users' && req.method === 'GET') {
           // Everyone who has an account, with whether they can actually sign in. No passwords, codes or private messages.
           const snap = await store.load();
@@ -3709,6 +3733,7 @@ function createApi(store, config = {}) {
               seat: a.homeroom || '',
               mobile: mask(a.login),
               status,
+              registered: !a.demo && !a.vacant && !a.invite && !!(record || a.joinedAt || a.consent?.at),
               waiting: pending.has(a.id),
               joined: a.joinedAt || a.consent?.at || '',
               last: a.lastSignIn || '',
@@ -3721,6 +3746,7 @@ function createApi(store, config = {}) {
           return send(200, {
             total: people.length,
             count,
+            signups: { total: people.filter(p => p.registered).length, parents: people.filter(p => p.registered && p.role === 'parent').length, officers: people.filter(p => p.registered && p.role !== 'parent').length },
             people
           });
         }
@@ -4135,6 +4161,7 @@ module.exports = {
   SAMPLE_IDS
 };
 
+
 };
 __defs["../backend/postgres-store.cjs"] = (module, exports, require) => {
 'use strict';
@@ -4222,6 +4249,24 @@ function postgresStore(sql) {
     async delSeen(hash) {
       await q`delete from evidence_views where session_hash = ${hash}`;
     },
+    async recordVisit(visitor, event) {
+      await q`insert into app_visits (event_hash, visitor_hash, day) values (${event}, ${visitor}, (now() at time zone 'Asia/Manila')::date) on conflict (event_hash) do nothing`;
+      // Analytics is deliberately limited to a rolling 90 days.
+      await q`delete from app_visits where day < (now() at time zone 'Asia/Manila')::date - 89`;
+    },
+    async visitStats() {
+      const rows = await q`with days as (select generate_series((now() at time zone 'Asia/Manila')::date - 29, (now() at time zone 'Asia/Manila')::date, '1 day'::interval)::date as day)
+        select to_char(d.day, 'YYYY-MM-DD') as day, count(v.event_hash)::int as opens, count(distinct v.visitor_hash)::int as visitors
+        from days d left join app_visits v on v.day = d.day group by d.day order by d.day desc`;
+      const totals = await q`select count(*)::int as opens, count(distinct visitor_hash)::int as visitors,
+        count(*) filter (where day >= (now() at time zone 'Asia/Manila')::date - 6)::int as opens7,
+        count(distinct visitor_hash) filter (where day >= (now() at time zone 'Asia/Manila')::date - 6)::int as visitors7,
+        count(*) filter (where day >= (now() at time zone 'Asia/Manila')::date - 29)::int as opens30,
+        count(distinct visitor_hash) filter (where day >= (now() at time zone 'Asia/Manila')::date - 29)::int as visitors30
+        from app_visits where day >= (now() at time zone 'Asia/Manila')::date - 89`;
+      const config = await q`select started_at from app_analytics_config where id = 1`;
+      return { startedAt: config[0]?.started_at || null, timezone: 'Asia/Manila', retentionDays: 90, days: rows, totals: totals[0] };
+    },
     async hit(key, limit, ms) {
       const now = Date.now(),
         end = now + ms;
@@ -4245,6 +4290,7 @@ function postgresStore(sql) {
 module.exports = {
   postgresStore
 };
+
 
 };
 __defs["../backend/translate.cjs"] = (module, exports, require) => {
@@ -4304,6 +4350,7 @@ module.exports = {
   SYSTEM
 };
 
+
 };
 // @ts-nocheck
 /* Supabase Edge Function entry. scripts/build-edge.cjs bundles this with the school rules into one pasteable file. */
@@ -4347,6 +4394,7 @@ Deno.serve(async request => {
   const r = await api.handle({ method: request.method, path: at < 0 ? url.pathname : url.pathname.slice(at), headers, ip, body });
   return new Response(r.body, {
     status: r.status,
-    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), 'X-ECES-Release': '20261207-4', ...r.headers }
+    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), 'X-ECES-Release': '20261208-analytics-1', ...r.headers }
   });
 });
+

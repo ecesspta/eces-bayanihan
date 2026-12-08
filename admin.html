@@ -64,13 +64,21 @@ details.sec>summary::after{content:"+";font-size:22px;line-height:1}details.sec[
 <label for="vappr">Date the School Head approved</label><input id="vappr" type="date"><label for="vnum">Resolution number (optional, for example 3)</label><input id="vnum" inputmode="numeric">
 <button id="voted">Add voted project</button>
 </div></details>
-<details class="sec"><summary>Who is on the app</summary><div class="secbody">
-<p class="note">Everyone with an account, and whether they can sign in. It shows no passwords, invite codes or private messages. Mobile numbers are partly hidden.</p>
+<details class="sec"><summary>App visitors</summary><div class="secbody">
+<p class="note">Estimated unique browsers, not identified people. App opens count initial loads and reloads, not each screen or background refresh. Counts start when enabled and cover the last 90 days. Dates use Philippine time. Private browsing, different devices and cleared storage can count again. Bots may be included; privacy settings or blocked requests may reduce counts.</p>
+<button id="visitors">Show visitor totals</button>
+<div id="visitorbox" hidden><p id="visitorstart"></p><div id="visitorsum"></div>
+<div style="overflow-x:auto"><table style="width:100%;text-align:left"><thead><tr><th>Date</th><th>Unique browsers</th><th>App opens</th></tr></thead><tbody id="visitordays" data-keep-language></tbody></table></div></div>
+</div></details>
+<details class="sec"><summary>Registered users and officer seats</summary><div class="secbody">
+<p class="note">See registered parents and officers separately from invitations and vacant seats. Passwords, invite codes and private messages are never shown. Mobile numbers are partly hidden.</p>
 <button id="people">Show all users</button><button id="peoplecsv" class="alt">Download list</button>
 <div id="peoplebox" hidden><div id="peoplesum" class="sum"></div>
 <label for="pfind">Find a name, grade or role</label><input id="pfind" placeholder="Type to filter">
-<label for="pstatus">Show</label><select id="pstatus" style="width:100%;padding:10px;font-size:16px;border:1px solid #9aa9c4;border-radius:8px"><option value="">Everyone</option><option value="active">Can sign in</option><option value="invited">Invited, not joined yet</option><option value="vacant">Vacant HPTA seats</option><option value="waiting">Waiting for approval as an officer</option><option value="deactivated">Deactivated</option></select>
+<label for="prole">Account type</label><select id="prole" style="width:100%;padding:10px;font-size:16px;border:1px solid #9aa9c4;border-radius:8px"><option value="">Parents and officers</option><option value="parent">Parents only</option><option value="officers">Officers only</option></select>
+<label for="pstatus">Show</label><select id="pstatus" style="width:100%;padding:10px;font-size:16px;border:1px solid #9aa9c4;border-radius:8px"><option value="registered">Registered users</option><option value="">Everyone, including invitations and seats</option><option value="active">Can sign in</option><option value="invited">Invited, not joined yet</option><option value="vacant">Vacant HPTA seats</option><option value="waiting">Waiting for approval as an officer</option><option value="deactivated">Deactivated</option></select>
 <div id="peoplelist"></div></div>
 </div></details>
 
-<script src="i18n.js?v=20261207-taglish-1"></script><script src="fil.js?v=20261207-taglish-1"></script><script src="admin.js?v=20261207-taglish-1"></script></body></html>
+<script src="i18n.js?v=20261207-taglish-1"></script><script src="fil.js?v=20261208-analytics-1"></script><script src="admin.js?v=20261208-analytics-1"></script></body></html>
+

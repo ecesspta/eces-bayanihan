@@ -43,6 +43,7 @@ Deno.serve(async request => {
   const r = await api.handle({ method: request.method, path: at < 0 ? url.pathname : url.pathname.slice(at), headers, ip, body });
   return new Response(r.body, {
     status: r.status,
-    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), 'X-ECES-Release': '20261207-4', ...r.headers }
+    headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...cors(origin), 'X-ECES-Release': '20261208-analytics-1', ...r.headers }
   });
 });
+

@@ -3,6 +3,22 @@
 (function (root) {
   root.ECESFil = {
     exact: {
+"Registered users and officer seats": "Mga Registered User at Officer Seat",
+"See registered parents and officers separately from invitations and vacant seats. Passwords, invite codes and private messages are never shown. Mobile numbers are partly hidden.": "Makikita rito ang mga registered na magulang at officer, hiwalay sa mga invitation at bakanteng seat. Hindi ipinapakita ang password, invite code o private message. Bahagyang nakatago ang mobile number.",
+"Account type": "Uri ng account",
+"Parents and officers": "Mga magulang at officer",
+"Parents only": "Mga magulang lang",
+"Officers only": "Mga officer lang",
+"Registered users": "Mga registered user",
+"Everyone, including invitations and seats": "Lahat, kasama ang mga invitation at seat",
+"App visitors": "Mga Bumisita sa App",
+"Show visitor totals": "Tingnan ang Bilang ng Bisita",
+"Unique browsers": "Mga unique browser",
+"App opens": "Pagbukas ng app",
+"Date": "Petsa",
+"Estimated unique browsers, not identified people. App opens count initial loads and reloads, not each screen or background refresh. Counts start when enabled and cover the last 90 days. Dates use Philippine time. Private browsing, different devices and cleared storage can count again. Bots may be included; privacy settings or blocked requests may reduce counts.": "Tantiyang bilang ito ng mga unique browser, hindi pangalan o eksaktong bilang ng tao. Binibilang ang pagbukas at pag-reload ng app, hindi bawat screen o automatic refresh. Magsisimula ang bilang kapag na-enable at sakop ang nakaraang 90 araw. Philippine time ang mga petsa. Puwedeng mabilang ulit kapag private browsing, ibang device o na-clear ang storage. Posibleng kasama ang bots; may mga bisitang hindi mabibilang dahil sa privacy settings o blocked requests.",
+"First-party app usage counts use a random browser identifier stored on your device. The server stores only hashed identifiers and opening dates for rolling 90-day reports. Older records are removed when the counter updates. These counts are not linked to your account, suggestions or private messages. Browsers requesting Do Not Track or Global Privacy Control are excluded.": "Gumagamit ang app ng random browser ID na naka-save sa device para mabilang ang pagbukas ng app. Hashed ID at petsa lang ang sine-save sa server para sa usage report ng nakaraang 90 araw. Hindi ito iniuugnay sa account, suggestions o private messages. Hindi binibilang ang browser na may Do Not Track o Global Privacy Control.",
+
 "Source of funds shown to parents": "Pinagmulan ng pera na makikita ng mga magulang",
 "Collection / batch reference": "Reference ng collection / batch",
 "Collection details": "Mga detalye ng collection",
@@ -2188,6 +2204,11 @@
       "No": "Hindi"
     },
     rules: [
+      [/^Counting started: (.+) · Philippine time$/, "Nagsimula ang bilang: {1} · Philippine time"],
+      [/^Today: (\d+) unique browsers · (\d+) app opens$/, "Ngayong araw: {1} unique browser · {2} pagbukas ng app"],
+      [/^Last (\d+) days: (\d+) unique browsers · (\d+) app opens$/, "Nakaraang {1} araw: {2} unique browser · {3} pagbukas ng app"],
+      [/^(\d+) registered users · (\d+) parents · (\d+) officers\. (.+)$/, "{1} registered user · {2} magulang · {3} officer. {4}"],
+
       [/^Done\. (\d+) seats? added\.$/, "Tapos na. {1} posisyon ang naidagdag."],
       [/^Done\. (.+) is a draft resolution waiting for the Secretary\.$/, "Tapos na. Ang {1} ay draft resolution na naghihintay sa Secretary."],
       [/^Signed up (.+)$/, "Nag-register noong {1}"],
@@ -2457,3 +2478,4 @@
     ]
   };
 })(globalThis);
+

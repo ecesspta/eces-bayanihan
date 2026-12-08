@@ -83,6 +83,24 @@ function postgresStore(sql) {
     async delSeen(hash) {
       await q`delete from evidence_views where session_hash = ${hash}`;
     },
+    async recordVisit(visitor, event) {
+      await q`insert into app_visits (event_hash, visitor_hash, day) values (${event}, ${visitor}, (now() at time zone 'Asia/Manila')::date) on conflict (event_hash) do nothing`;
+      // Analytics is deliberately limited to a rolling 90 days.
+      await q`delete from app_visits where day < (now() at time zone 'Asia/Manila')::date - 89`;
+    },
+    async visitStats() {
+      const rows = await q`with days as (select generate_series((now() at time zone 'Asia/Manila')::date - 29, (now() at time zone 'Asia/Manila')::date, '1 day'::interval)::date as day)
+        select to_char(d.day, 'YYYY-MM-DD') as day, count(v.event_hash)::int as opens, count(distinct v.visitor_hash)::int as visitors
+        from days d left join app_visits v on v.day = d.day group by d.day order by d.day desc`;
+      const totals = await q`select count(*)::int as opens, count(distinct visitor_hash)::int as visitors,
+        count(*) filter (where day >= (now() at time zone 'Asia/Manila')::date - 6)::int as opens7,
+        count(distinct visitor_hash) filter (where day >= (now() at time zone 'Asia/Manila')::date - 6)::int as visitors7,
+        count(*) filter (where day >= (now() at time zone 'Asia/Manila')::date - 29)::int as opens30,
+        count(distinct visitor_hash) filter (where day >= (now() at time zone 'Asia/Manila')::date - 29)::int as visitors30
+        from app_visits where day >= (now() at time zone 'Asia/Manila')::date - 89`;
+      const config = await q`select started_at from app_analytics_config where id = 1`;
+      return { startedAt: config[0]?.started_at || null, timezone: 'Asia/Manila', retentionDays: 90, days: rows, totals: totals[0] };
+    },
     async hit(key, limit, ms) {
       const now = Date.now(),
         end = now + ms;
@@ -106,3 +124,4 @@ function postgresStore(sql) {
 module.exports = {
   postgresStore
 };
+
